@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process'
-import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { readFile, stat } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { isAbsolute, resolve } from 'node:path'
 
 // `package.json` is the single source of truth for the reported version. The
 // health route is the deployment contract for "did the host load the new
@@ -36,31 +36,6 @@ const execFileP = (...args) => new Promise((resolve, reject) => {
 })
 export const name = 'sidebar'
 export const inject = ['webServer']
-
-const GIT_TIMEOUT_MS = 10_000
-const GIT_MAX_BUFFER = 16 * 1024 * 1024
-// Absolute path by default: the DSH host process was observed to have no Git
-// on PATH (2026-09-07), and `spawn('git')` would then fail at runtime rather
-// than at config time. Overridable for a different install layout, which is
-// also what the integration tests use.
-export const GIT_BIN = process.env.DSH_SIDEBAR_GIT ?? 'C:\\Program Files\\Git\\cmd\\git.exe'
-// Git --no-index needs an actual existing empty file as the "before" side;
-// /dev/null works on Unix but not through execFile on Windows (no /dev tree),
-// so resolve the platform null device at module load.
-const NULL_DEVICE = process.platform === 'win32' ? 'NUL' : '/dev/null'
-// Status entries cap: beyond this the list truncates with a marker instead of
-// silently cutting (better-sidebar #376 同款设界).
-const STATUS_MAX_ENTRIES = 2000
-// Parsed diff lines cap per request; larger diffs truncate with a marker.
-const DIFF_MAX_LINES = 20_000
-const CHECKLIST_PATCH_MAX_BYTES = 64 * 1024
-// Review views (v0.5.0, design 2026-09-08 §4.1). The whitelist lives here so
-// an unknown `view` is a 400, never a silent fallback to a different view.
-export const REVIEW_VIEWS = ['unstaged', 'staged', 'all', 'last']
-// untracked files have no single-call numstat in git, so the host counts them
-// itself; cap the work and leave the rest stat-less (the UI shows `-`).
-const UNTRACKED_STAT_MAX_FILES = 200
-const UNTRACKED_STAT_MAX_BYTES = 2 * 1024 * 1024
 
 /** Host/host:port fence for the /sidebar API (mirrors the canvas plugin): the DSH /api browser-trust fence does not cover plugin routes. */
 function trustedHostSet(config) {
@@ -113,393 +88,6 @@ class InputError extends Error {}
 class NotFoundError extends Error {}
 /** Session-cap rejection: surfaced to the client as an `error` frame with code LIMIT. */
 class LimitError extends Error {}
-
-async function runGit(cwd, args, { ignoreExit } = {}) {
-  try {
-    const { stdout } = await execFileP(GIT_BIN, args, { cwd, timeout: GIT_TIMEOUT_MS, maxBuffer: GIT_MAX_BUFFER, windowsHide: true })
-    return stdout
-  } catch (error) {
-    if (!ignoreExit) {
-      const message = error instanceof Error ? error.message : String(error)
-      if (/Not a git repository|not a git repository|无法找到仓库/.test(message)) throw new InputError('该目录不是 git 仓库')
-      if (/fatal:|error:/.test(message)) throw new InputError(`git 执行失败：${message.replace(/^fatal:\s*/i, '').slice(0, 160)}`)
-      throw error
-    }
-    // ignoreExit mode: return whatever stdout was captured (git --no-index
-    // exits 1 when files differ, but the diff text is on stdout).
-    if (error?.stdout) return error.stdout
-    return ''
-  }
-}
-
-/** Baseline label returned with every diff response (design 2026-09-12 §3.1): the UI says out loud WHICH comparison a diff represents. */
-export const REVIEW_BASELINES = {
-  unstaged: 'index', // working tree vs index
-  staged: 'HEAD', // index vs HEAD
-  all: 'HEAD', // working tree vs HEAD (index when the repo has no commit yet)
-  last: 'HEAD^', // the HEAD commit vs its parent
-}
-
-/** Context window for `-U`: bounded so a hostile value cannot ask git for an unbounded diff. null keeps git's default (3). */
-export function normalizeDiffContext(raw) {
-  if (raw === null || raw === undefined) return null
-  const n = Number(raw)
-  if (!Number.isInteger(n) || n < 0 || n > 64) throw new InputError('context 必须是 0–64 的整数')
-  return n
-}
-
-/** `--no-index` render of an untracked file: the whole file as additions. */
-async function noIndexDiff(cwd, rel, context) {
-  const abs = join(cwd, rel)
-  const uArg = context === null ? [] : [`-U${context}`]
-  // `git diff --no-index` exits 1 when files differ (not an error for us);
-  // capture stdout from both the success and error paths.
-  const noIndex = await runGit(cwd, ['diff', '--no-index', ...uArg, NULL_DEVICE, abs]).catch(error => {
-    return typeof error?.stdout === 'string' ? error.stdout : ''
-  })
-  // strip the /dev/null header line to keep the parser happy
-  return noIndex.replace(new RegExp('^diff --git a/' + NULL_DEVICE.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&') + ' b/[^\\n]+\\n'), '')
-}
-
-/**
- * Line-level diff for one file under one review view (design 2026-09-12 §3.1).
- * Replaces the pre-0.7 `diffForFile(cwd, rel, cached)`: the detail request
- * carries the view the LIST was computed with, so the two baselines can never
- * diverge — the old code always diffed working-tree-vs-HEAD, which made staged
- * entries show unrelated content and committed files under `last` show "no
- * changes".
- * `from` is the pre-rename path: handed to git alongside the new path, because
- * rename detection pairs a delete with an add only when BOTH paths are in the
- * pathspec — limiting the spec to the new path renders a rename as a
- * from-scratch add whose numbers then disagree with the list's numstat.
- * Returns { text, baseline } so the caller can echo the true baseline back
- * (the no-commit fallback under `all` really is the index, not HEAD).
- */
-export async function diffForView(cwd, rel, { view = 'all', from = null, context = null } = {}) {
-  if (!REVIEW_VIEWS.includes(view)) throw new InputError(`未知的审查视图：${String(view).slice(0, 20)}`)
-  const ctx = normalizeDiffContext(context)
-  const uArg = ctx === null ? [] : [`-U${ctx}`]
-  const paths = typeof from === 'string' && from !== '' && from !== rel ? [from, rel] : [rel]
-  if (view === 'staged') return { text: await runGit(cwd, ['diff', '--cached', ...uArg, '--', ...paths]), baseline: REVIEW_BASELINES.staged }
-  if (view === 'last') return { text: await runGit(cwd, ['show', '--format=', ...uArg, 'HEAD', '--', ...paths]), baseline: REVIEW_BASELINES.last }
-  // Working-tree views: untracked files produce no output from `git diff`;
-  // use --no-index to render the full file as additions (the review tab
-  // treats new files as "all added").
-  const isTracked = await runGit(cwd, ['ls-files', '--error-unmatch', rel]).then(() => true, () => false)
-  if (!isTracked) return { text: await noIndexDiff(cwd, rel, ctx), baseline: REVIEW_BASELINES[view] }
-  if (view === 'unstaged') return { text: await runGit(cwd, ['diff', ...uArg, '--', ...paths]), baseline: REVIEW_BASELINES.unstaged }
-  // `all` with no commit yet has no HEAD to compare against — fall back to
-  // the index baseline, matching what reviewStatus's numstat does here.
-  const hasHead = (await runGit(cwd, ['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => '')).trim() !== ''
-  const baseline = hasHead ? REVIEW_BASELINES.all : 'index'
-  return { text: await runGit(cwd, ['diff', hasHead ? 'HEAD' : '--cached', ...uArg, '--', ...paths]), baseline }
-}
-
-/**
- * Undo git's C-style path quoting. `status --short` quotes paths containing
- * spaces, and with the default core.quotepath=true a non-ASCII path arrives as
- * octal UTF-8 escapes (`"\344\270\255"`). Escapes are collected as BYTES and
- * decoded once at the end — decoding each octal escape on its own would split
- * a multi-byte character into replacement characters.
- */
-export function unquoteGitPath(raw) {
-  const trimmed = raw.replace(/\t.*$/, '').trim()
-  if (trimmed.length < 2 || !trimmed.startsWith('"') || !trimmed.endsWith('"')) return trimmed
-  const body = trimmed.slice(1, -1)
-  const bytes = []
-  for (let i = 0; i < body.length; i++) {
-    const ch = body[i]
-    if (ch !== '\\') { bytes.push(...Buffer.from(ch, 'utf8')); continue }
-    const next = body[i + 1]
-    if (next === undefined) break
-    if (next === '\\' || next === '"') { bytes.push(next.charCodeAt(0)); i += 1; continue }
-    if (next === 't') { bytes.push(9); i += 1; continue }
-    if (next === 'n') { bytes.push(10); i += 1; continue }
-    if (next === 'r') { bytes.push(13); i += 1; continue }
-    const octal = /^[0-7]{1,3}/.exec(body.slice(i + 1))
-    if (octal !== null) { bytes.push(Number.parseInt(octal[0], 8) & 0xff); i += octal[0].length; continue }
-    bytes.push(next.charCodeAt(0)); i += 1
-  }
-  return Buffer.from(bytes).toString('utf8')
-}
-
-/**
- * `git status --short` rows → [{ xy, path, from }]. A rename prints
- * `R  old -> new` (the target wins) and every path is unquoted — the pre-v0.5
- * inline version kept the surrounding quotes, so a path with a space was sent
- * to the diff route verbatim as `"a b.ts"`. `from` keeps the pre-rename path
- * so the detail diff can pair both sides (2026-09-12 §3.1); non-renames carry
- * null.
- */
-export function parseStatusRows(text) {
-  return text.split('\n')
-    .filter(line => line.length >= 3 && line.trim() !== '')
-    .map(line => {
-      const raw = line.slice(3)
-      const arrow = raw.indexOf(' -> ')
-      if (arrow === -1) return { xy: line.slice(0, 2), path: unquoteGitPath(raw), from: null }
-      return {
-        xy: line.slice(0, 2),
-        path: unquoteGitPath(raw.slice(arrow + 4)),
-        from: unquoteGitPath(raw.slice(0, arrow)),
-      }
-    })
-}
-
-/**
- * `git diff|show --numstat -z` → Map(path → { add, del, binary }). The -z form
- * is used because the human format renders a rename as `old => new`, which is
- * ambiguous as soon as a path contains ` => `; in -z a rename record is
- * `add\tdel\t\0old\0new\0` and is keyed by the NEW path (probe-measured
- * 2026-09-08, design §11).
- */
-export function parseNumstatZ(text) {
-  const stats = new Map()
-  const fields = text.split('\0')
-  for (let i = 0; i < fields.length; i++) {
-    const record = fields[i]
-    if (record === '') continue
-    const firstTab = record.indexOf('\t')
-    const secondTab = record.indexOf('\t', firstTab + 1)
-    if (firstTab === -1 || secondTab === -1) continue
-    const addRaw = record.slice(0, firstTab)
-    const delRaw = record.slice(firstTab + 1, secondTab)
-    let path = record.slice(secondTab + 1)
-    if (path === '') {
-      const oldPath = fields[i + 1] ?? ''
-      path = fields[i + 2] ?? oldPath
-      i += 2
-    }
-    if (path === '') continue
-    const binary = addRaw === '-' || delRaw === '-'
-    stats.set(path, { add: binary ? null : Number(addRaw), del: binary ? null : Number(delRaw), binary })
-  }
-  return stats
-}
-
-/** `git show|diff --name-status -z` → [{ code, path, from? }]; rename/copy records carry old then new path. */
-export function parseNameStatusZ(text) {
-  const rows = []
-  const fields = text.split('\0')
-  for (let i = 0; i < fields.length; i++) {
-    const code = fields[i]
-    if (code === '') continue
-    const letter = code[0]
-    if (letter === 'R' || letter === 'C') {
-      const from = fields[i + 1] ?? ''
-      rows.push({ code: letter, path: fields[i + 2] ?? from, from })
-      i += 2
-    } else {
-      rows.push({ code: letter, path: fields[i + 1] ?? '' })
-      i += 1
-    }
-  }
-  return rows
-}
-
-/**
- * Count one untracked file by reading it (additions = line count, deletions =
- * 0). Reading beats `git diff --no-index` here: that would be one spawn per
- * file, and its numstat output carries a `NUL => ` prefix. Binary (a NUL byte)
- * and oversized files report no numbers rather than a wrong count.
- */
-async function statUntracked(cwd, rel) {
-  if (rel.split(/[\\/]/).includes('..')) return { add: null, del: null, binary: false }
-  try {
-    const buffer = await readFile(join(cwd, rel))
-    if (buffer.length > UNTRACKED_STAT_MAX_BYTES) return { add: null, del: null, binary: false }
-    if (buffer.includes(0)) return { add: null, del: null, binary: true }
-    const text = buffer.toString('utf8')
-    if (text === '') return { add: 0, del: 0, binary: false }
-    const lines = text.split('\n')
-    return { add: lines[lines.length - 1] === '' ? lines.length - 1 : lines.length, del: 0, binary: false }
-  } catch { return { add: null, del: null, binary: false } }
-}
-
-/**
- * One reviewed working tree for one view (design §4.1). Every git call is
- * read-only and bounded; a view that cannot be computed on this repo (no
- * commit yet → no HEAD) degrades to `noCommits` instead of throwing, so an
- * empty repository still renders a panel instead of a 500.
- */
-export async function reviewStatus(cwd, { view = 'all', logger } = {}) {
-  // `logger` is passed in from apply(): this module has no ambient ctx, and an
-  // earlier version referenced one here — a git failure then threw
-  // ReferenceError instead of degrading to an empty field.
-  const maybe = args => runGit(cwd, args).catch(error => {
-    logger?.warn?.(`sidebar:review ${args.join(' ')}: ${error instanceof Error ? error.message : String(error)}`)
-    return ''
-  })
-  const [branch, head, statusText, headProbe] = await Promise.all([
-    maybe(['branch', '--show-current']),
-    maybe(['rev-parse', '--short', 'HEAD']),
-    maybe(['status', '--short', '--untracked-files=all']),
-    maybe(['rev-parse', '--verify', '--quiet', 'HEAD']),
-  ])
-  const hasHead = headProbe.trim() !== ''
-
-  // --- 上一轮更改：最近一次提交（git show 视角） ---
-  if (view === 'last') {
-    if (!hasHead) return { view, branch, head: '', noCommits: true, entries: [], truncated: false, total: 0 }
-    // `show` (not diff-tree) handles the root commit without extra flags and
-    // enables rename detection by default; both calls are -z machine format.
-    const [nameZ, numZ] = await Promise.all([
-      maybe(['show', '--name-status', '-z', '--format=', 'HEAD']),
-      maybe(['show', '--numstat', '-z', '--format=', 'HEAD']),
-    ])
-    const stats = parseNumstatZ(numZ)
-    const named = parseNameStatusZ(nameZ)
-    const entries = named.slice(0, STATUS_MAX_ENTRIES).map(row => {
-      const stat = stats.get(row.path)
-      return {
-        path: row.path,
-        from: row.from ?? null,
-        code: row.code,
-        add: stat?.add ?? null,
-        del: stat?.del ?? null,
-        binary: stat?.binary ?? false,
-        // The commit this row was read from: the client echoes it into the
-        // detail request so a HEAD advance between list and detail forces a
-        // refetch instead of showing the old commit's diff.
-        revision: head,
-      }
-    })
-    return { view, branch, head, entries, truncated: named.length > STATUS_MAX_ENTRIES, total: named.length }
-  }
-
-  // --- 工作区三视图 ---
-  const rows = parseStatusRows(statusText)
-  const selectedAll = rows.filter(row => {
-    // `??` is untracked: a working-tree change for `unstaged`, but NOT staged
-    // (`xy[0]` is `?`, which would otherwise pass the staged test).
-    if (view === 'staged') return row.xy !== '??' && row.xy[0] !== ' '
-    return view === 'unstaged' ? row.xy[1] !== ' ' : true
-  })
-  const selected = selectedAll.slice(0, STATUS_MAX_ENTRIES)
-
-  let stats
-  if (view === 'staged') stats = parseNumstatZ(await maybe(['diff', '--cached', '--numstat', '-z']))
-  else if (view === 'unstaged') stats = parseNumstatZ(await maybe(['diff', '--numstat', '-z']))
-  // `all` compares the working tree against HEAD; with no commit yet there is
-  // no HEAD, so the index becomes the baseline (everything reads as new).
-  else stats = parseNumstatZ(await maybe(hasHead ? ['diff', 'HEAD', '--numstat', '-z'] : ['diff', '--cached', '--numstat', '-z']))
-
-  const untracked = selected.filter(row => row.xy === '??' && !stats.has(row.path))
-  const untrackedStats = new Map(await Promise.all(
-    untracked.slice(0, UNTRACKED_STAT_MAX_FILES).map(async row => [row.path, await statUntracked(cwd, row.path)]),
-  ))
-
-  const entries = selected.map(row => {
-    const stat = stats.get(row.path) ?? untrackedStats.get(row.path)
-    return {
-      path: row.path,
-      // Staged renames keep their old path so the detail diff can pair both
-      // sides (working-tree views never show rename rows — an unstaged rename
-      // surfaces as two entries: the tracked deletion and the untracked file).
-      ...(row.from !== null ? { from: row.from } : {}),
-      xy: row.xy,
-      add: stat?.add ?? null,
-      del: stat?.del ?? null,
-      binary: stat?.binary ?? false,
-    }
-  })
-  return {
-    view,
-    branch,
-    head,
-    entries,
-    truncated: selectedAll.length > STATUS_MAX_ENTRIES,
-    total: selectedAll.length,
-    untrackedTruncated: untracked.length > UNTRACKED_STAT_MAX_FILES,
-    ...(hasHead ? {} : { noCommits: true }),
-  }
-}
-
-/**
- * Minimal unified-diff parser: file header (---/+++/index), hunk headers, and
- * per-line { t: add|del|ctx, a, b, s } with tracked old/new line numbers.
- * M1 scope: single-file diffs only (the review tab requests one file at a
- * time); renames/binary show as meta lines. No diff library — the shapes we
- * render are exactly these three line kinds plus hunk boundaries.
- */
-export function parseUnifiedDiff(text) {
-  // git 的输出每行都以 \n 结尾，split 出来的最后一个 '' 是换行 artifact 而
-  // 不是 diff 行——把它当上下文会多出一行假行号（a:0）的空行。真实的结尾空
-  // 上下文行不受影响：'\n\n' 剥掉一个换行后仍留下一个 ''。
-  const lines = text.endsWith('\n') ? text.slice(0, -1).split('\n') : text.split('\n')
-  const file = { path: null, hunks: [], truncated: false, binary: false }
-  let hunk = null
-  let oldNo = 0
-  let newNo = 0
-  let lineCount = 0
-  let sawFileHeader = false
-  for (const line of lines) {
-    if (line.startsWith('diff --git')) {
-      if (sawFileHeader) break
-      sawFileHeader = true
-      continue
-    }
-    if (line.startsWith('Binary files') || line.startsWith('GIT binary patch')) { file.binary = true; break }
-    if (line.startsWith('rename from ') || line.startsWith('rename to ')) continue
-    if (line.startsWith('similarity index') || line.startsWith('index ')) continue
-    if (line.startsWith('--- ') || line.startsWith('+++ ')) {
-      const path = normalizeGitPath(line.slice(4))
-      if (path !== '/dev/null' && file.path === null) file.path = path
-      continue
-    }
-    if (line.startsWith('new file mode') || line.startsWith('deleted file mode') || line.startsWith('old mode') || line.startsWith('new mode')) continue
-    const hunkHead = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line)
-    if (hunkHead !== null) {
-      oldNo = Number(hunkHead[1])
-      newNo = Number(hunkHead[3])
-      // Whole header line kept (not just the numbers): the trailing string
-      // after the second @@ is git's enclosing-function hint, part of what
-      // makes a hunk header readable in a narrow panel.
-      hunk = { oldStart: oldNo, newStart: newNo, header: line, lines: [] }
-      file.hunks.push(hunk)
-      continue
-    }
-    if (hunk === null) continue
-    if (lineCount >= DIFF_MAX_LINES) { file.truncated = true; break }
-    if (line.startsWith('+')) { hunk.lines.push({ t: 'add', a: null, b: newNo++, s: line.slice(1) }); lineCount++ }
-    else if (line.startsWith('-')) { hunk.lines.push({ t: 'del', a: oldNo++, b: null, s: line.slice(1) }); lineCount++ }
-    else if (line.startsWith(' ') || line === '') { hunk.lines.push({ t: 'ctx', a: oldNo++, b: newNo++, s: line.slice(1) }); lineCount++ }
-    else if (line.startsWith('\\ No newline')) { continue }
-  }
-  return file
-}
-
-function normalizeGitPath(raw) {
-  const trimmed = raw.replace(/\t.*$/, '').trim()
-  return trimmed.replace(/^"(.*)"$/, '$1').replace(/\\\\/g, '\\').replace(/^[ab][/\\]/, '')
-}
-
-/**
- * Docs-sync detection for this monorepo's convention (workspace AGENTS.md):
- * code changes under a line root require that line's README + change log in
- * the same changeset. Returns the suspected-missing list; unknown layouts get
- * no findings rather than noise. Fleet uses docs/, the others design/CHANGELOG.
- */
-export function verifyDocSync(entries) {
-  const changed = new Set(entries.map(entry => entry.path.replace(/\\/g, '/')))
-  const lineRoots = [
-    { dir: 'dsh-miasaki-desktop/', docs: ['dsh-miasaki-desktop/README.md', 'dsh-miasaki-desktop/design/CHANGELOG.md'] },
-    { dir: 'dsh-miasaki-canvas/', docs: ['dsh-miasaki-canvas/README.md', 'dsh-miasaki-canvas/design/CHANGELOG.md'] },
-    { dir: 'dsh-miasaki-sidebar/', docs: ['dsh-miasaki-sidebar/README.md', 'dsh-miasaki-sidebar/design/CHANGELOG.md'] },
-    { dir: 'dsh-miasaki-fleet/', docs: ['dsh-miasaki-fleet/README.md', 'dsh-miasaki-fleet/docs/'] },
-  ]
-  const pending = []
-  for (const root of lineRoots) {
-    const codeChanged = [...changed].some(path => path.startsWith(root.dir) && !/\.md$/.test(path))
-    if (!codeChanged) continue
-    const missing = root.docs.filter(doc => {
-      if (doc.endsWith('/')) return ![...changed].some(path => path.startsWith(doc))
-      return !changed.has(doc)
-    })
-    if (missing.length > 0) pending.push({ root: root.dir.replace(/\/$/, ''), missing })
-  }
-  return { pending }
-}
 
 // --- Terminal launcher (design §6.1) ---------------------------------------
 // Fixed shell registry: the client may only name a key from here. No
@@ -995,66 +583,6 @@ export function createTokenGate({ ttlMs = TERMINAL_TOKEN_TTL_MS } = {}) {
   }
 }
 
-/** Checklist store: one JSON per workspace (cwd hash → filename), notes keyed by file path plus two hand-checked flags. */
-export class ChecklistStore {
-  constructor(dir) {
-    this.dir = dir
-    this.serial = Promise.resolve()
-    this.cache = new Map()
-  }
-
-  fileFor(cwd) {
-    const hash = createHash('sha256').update(cwd).digest('hex').slice(0, 16)
-    return join(this.dir, `checklist-${hash}.json`)
-  }
-
-  async load(cwd) {
-    const file = this.fileFor(cwd)
-    if (this.cache.has(file)) return structuredClone(this.cache.get(file))
-    let state = { version: 1, updatedAt: null, notes: {}, docsSynced: false, finalMentioned: false }
-    try {
-      const raw = JSON.parse(await readFile(file, 'utf8'))
-      state = {
-        version: 1,
-        updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null,
-        notes: raw.notes !== null && typeof raw.notes === 'object' ? raw.notes : {},
-        docsSynced: raw.docsSynced === true,
-        finalMentioned: raw.finalMentioned === true,
-      }
-    } catch { /* 首次访问/损坏文件 → 干净清单 */ }
-    this.cache.set(file, state)
-    return structuredClone(state)
-  }
-
-  async patch(cwd, patch) {
-    const file = this.fileFor(cwd)
-    const next = await this.load(cwd)
-    if (patch !== null && typeof patch === 'object') {
-      if (patch.notes !== null && typeof patch.notes === 'object') {
-        for (const [path, note] of Object.entries(patch.notes)) {
-          const text = typeof note === 'string' ? note.trim().slice(0, 400) : ''
-          if (text === '') delete next.notes[path]
-          else next.notes[path] = text
-        }
-      }
-      if (typeof patch.docsSynced === 'boolean') next.docsSynced = patch.docsSynced
-      if (typeof patch.finalMentioned === 'boolean') next.finalMentioned = patch.finalMentioned
-    }
-    next.updatedAt = new Date().toISOString()
-    await this.serial
-    const writePromise = (async () => {
-      await mkdir(this.dir, { recursive: true })
-      const tmp = `${file}.tmp`
-      await writeFile(tmp, JSON.stringify(next, null, 2), 'utf8')
-      await rename(tmp, file)
-    })()
-    this.serial = writePromise.catch(error => { this.cache.delete(file); throw error })
-    this.cache.set(file, next)
-    await writePromise
-    return structuredClone(next)
-  }
-}
-
 async function readJson(req, maxBytes) {
   const chunks = []
   let length = 0
@@ -1067,21 +595,16 @@ async function readJson(req, maxBytes) {
 }
 
 /**
- * Build the `/sidebar/api` handler bound to one data directory. Route families
- * (roadmap design §2.1): review/* + terminal/* land with M1; the sidechat
- * namespace opens with its milestone.
+ * Build the `/sidebar/api` handler. Route family: terminal/* (launcher + the
+ * embedded-terminal hub's HTTP surface). The retired review family (status /
+ * diff / checklist, 2026-11-15) is gone — the official `changes-review` tab
+ * owns turn diffs now.
  *
  * Exported so tests can drive the real routing layer — the cwd guard only
  * matters if a route actually reaches it, which unit-testing the helper alone
  * cannot prove.
  */
-export function createApi({ dataFile, trustedHosts = [], logger = console } = {}) {
-  if (typeof dataFile !== 'string' || dataFile === '') throwConfig('dataFile')
-  const dataDir = dirname(dataFile)
-  const checklists = new ChecklistStore(join(dataDir, 'checklists'))
-  const ready = mkdir(dataDir, { recursive: true }).then(() => undefined, error => {
-    logger?.warn?.(new Error(`sidebar: data directory unavailable (${error instanceof Error ? error.message : String(error)})`))
-  })
+export function createApi({ trustedHosts = [], logger = console } = {}) {
   const trusted = trustedHostSet({ trustedHosts })
   // Embedded-terminal state lives with the API surface: the HTTP routes sign
   // tokens and read hub status, the WS upgrade (registered in apply()) drives
@@ -1109,44 +632,7 @@ export function createApi({ dataFile, trustedHosts = [], logger = console } = {}
       }
       const path = new URL(req.url ?? '/', 'http://dsh.local').pathname
       if (path === '/sidebar/api/health') {
-        await ready
         return sendJson(res, 200, { ok: true, plugin: 'sidebar', version: PLUGIN_VERSION })
-      }
-      if (path === '/sidebar/api/review/status' && req.method === 'GET') {
-        const params = new URL(req.url, 'http://dsh.local').searchParams
-        const cwd = resolveWorkdir(params.get('cwd'))
-        // No `view` keeps the pre-v0.5 behaviour (full working tree vs HEAD);
-        // the client always sends an explicit view.
-        const view = params.get('view') ?? 'all'
-        if (!REVIEW_VIEWS.includes(view)) throw new InputError(`未知的审查视图：${String(view).slice(0, 20)}`)
-        const status = await reviewStatus(cwd, { view, logger })
-        return sendJson(res, 200, { status, docSync: verifyDocSync(status.entries) })
-      }
-      if (path === '/sidebar/api/review/diff' && req.method === 'POST') {
-        const body = await readJson(req, 64 * 1024)
-        const cwd = resolveWorkdir(body.cwd)
-        const rel = typeof body.path === 'string' ? body.path.trim() : ''
-        if (rel === '' || rel.includes('..') || /^([A-Za-z]:)?[/\\]/.test(rel)) throw new InputError('文件路径必须是仓库内相对路径')
-        // The view the LIST was computed with decides the detail baseline
-        // (design 2026-09-12 §3.1). Missing view keeps pre-0.7 behaviour
-        // (working tree vs HEAD) for any older client still calling.
-        const view = body.view === undefined || body.view === null || body.view === '' ? 'all' : body.view
-        if (typeof view !== 'string' || !REVIEW_VIEWS.includes(view)) throw new InputError(`未知的审查视图：${String(view).slice(0, 20)}`)
-        // Optional pre-rename path, same constraints as `path`.
-        const from = typeof body.from === 'string' ? body.from.trim() : ''
-        if (from !== '' && (from.includes('..') || /^([A-Za-z]:)?[/\\]/.test(from))) throw new InputError('from 必须是仓库内相对路径')
-        const context = normalizeDiffContext(body.context)
-        const { text, baseline } = await diffForView(cwd, rel, { view, from: from === '' ? null : from, context })
-        return sendJson(res, 200, { diff: parseUnifiedDiff(text), baseline, view })
-      }
-      if (path === '/sidebar/api/review/checklist' && req.method === 'GET') {
-        const cwd = resolveWorkdir(new URL(req.url, 'http://dsh.local').searchParams.get('cwd'))
-        return sendJson(res, 200, { checklist: await checklists.load(cwd) })
-      }
-      if (path === '/sidebar/api/review/checklist' && req.method === 'POST') {
-        const body = await readJson(req, CHECKLIST_PATCH_MAX_BYTES)
-        const cwd = resolveWorkdir(body.cwd)
-        return sendJson(res, 200, { checklist: await checklists.patch(cwd, body.patch ?? null) })
       }
       // --- terminal launcher (design §6.1) ---
       if (path === '/sidebar/api/terminal/options' && req.method === 'GET') {
@@ -1194,7 +680,7 @@ export function createApi({ dataFile, trustedHosts = [], logger = console } = {}
 
 /** Mount the sidebar host half on the existing DSH Web Server. */
 export function apply(ctx, config) {
-  const api = createApi({ dataFile: config?.dataFile, trustedHosts: config?.trustedHosts ?? [], logger: ctx.logger })
+  const api = createApi({ trustedHosts: config?.trustedHosts ?? [], logger: ctx.logger })
   ctx.effect(() => ctx.webServer.register({ kind: 'prefix', path: '/sidebar/api', handler: api }), 'sidebar: api')
   wireEmbeddedTerminal(ctx, api)
 }
@@ -1215,8 +701,8 @@ function cachedAsset(url, contentType) {
 /**
  * Embedded terminal wiring: xterm assets + the `/sidebar/ws/terminal` upgrade.
  * `ws` loads lazily — if the dependency did not survive the install/copy, the
- * plugin logs a warning and keeps every other feature (the review tab must
- * never die with the terminal), matching the hub's lazy node-pty load.
+ * plugin logs a warning and keeps the rest of the plugin alive (the terminal is
+ * the last feature this host half serves), matching the hub's lazy node-pty load.
  */
 function wireEmbeddedTerminal(ctx, api) {
   const xtermAsset = cachedAsset('./node_modules/@xterm/xterm/lib/xterm.js', 'text/javascript; charset=utf-8')
@@ -1336,8 +822,4 @@ function wireEmbeddedTerminal(ctx, api) {
     hub.viewers.clear()
     hub.dispose()
   }, 'sidebar: terminal lifecycle')
-}
-
-function throwConfig(key) {
-  throw new Error(`sidebar: config.${key} must be a non-empty path`)
 }

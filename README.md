@@ -55,7 +55,7 @@ dsh plugin --profile web add @miasaki/dsh-canvas
 |---|---|---|
 | **会话布** | 可浏览 / 可分支 / 可合并的会话画布 | `@miasaki/dsh-canvas` |
 | **SSH** | 不切终端，在 DSH 里直连服务器：多 shell、SFTP、跳板、端口转发 | `@miasaki/dsh-ssh` |
-| **侧边栏** | 官方右栏的「审查」与「辅助对话」两个 tab，外加底部内嵌终端 | `@miasaki/dsh-sidebar` |
+| **侧边栏** | 官方右栏的「辅助对话」tab（侧线追问），外加底部内嵌终端；改动审阅用官方 `changes-review` | `@miasaki/dsh-sidebar` |
 | **外观** | 设置里多一栏「外观」：皮肤 / 壁纸 / 动效 / 会话效果 / 文字（字重与排版）/ 启动片头 | `@miasaki/dsh-appearance` |
 | **双模型** | 会话级「主模型 + 辅助模型」，任一支持图片即可发图 | `@miasaki/dsh-dual-model` |
 | **用量统计** | 每个会话烧了多少 token：实时明细、年热力图、趋势、今日限额 | `@miasaki/dsh-token-monitor` |
@@ -124,7 +124,8 @@ dsh plugin --profile web add link:<仓库路径>/dsh-miasaki-canvas
 
 | DSH 版本 | 状态 |
 |---|---|
-| **0.2.1-rc.5** | **当前实装**（2026-11-01 升级：13 commits 小版本；九件补丁重打（6 件零适配 + 3 件重建基线）+ `subagent-claude-code` 升 rc.5 + `tool-browser` 豁免重授；全量 200 项 PASS，见桌面端 CHANGELOG） |
+| **0.2.2-rc.3** | **当前实装**（2026-11-15 升级：跨 5 个发布的大版本（alpha.2→rc.3）；client 产物首次 minified ⇒ 补丁 2 件零适配 + 6 件改写锚点 + 1 件退役（settings-models）；profile 迁移（删 agent-team-profile、tool-worktree→forge-bundle、`subagent-claude-code` 钉 rc.3、`tool-browser` 豁免重授）+ preset 模板 4 处修复；全量 **200 项** PASS（desktop 46 / sidebar 10，见桌面端 CHANGELOG）；**第三方插件**：browser-playwright / tool-browser 经本仓补丁的双世界适配正常激活（0.2.2 启动零 warning），浏览器操作待实机（矩阵 E61）；另新增官方「模型」页底部「连通性测试」扩展区（`dsh-model-probe` 的 `settings.models.footer`，取代退役的 settings-models 补丁）与 dual-model 会话级切换） |
+| **0.2.1-rc.5** | 已复验（上一实装版本：2026-11-01 升级：13 commits 小版本；九件补丁重打（6 件零适配 + 3 件重建基线）+ `subagent-claude-code` 升 rc.5 + `tool-browser` 豁免重授；全量 200 项 PASS，见桌面端 CHANGELOG） |
 | **0.2.1-rc.3** | 已复验（上一实装版本：2026-10-25 升级：九件补丁重打（3 件重建基线）+ `subagent-claude-code` 升 rc.3 + `tool-browser` 豁免重授；全量 200 项 PASS） |
 | **0.2.1-rc.2** | 已复验（上一实装版本：2026-10-17 升级，九件补丁重打/重写、预设 `backgroundMode` 已迁移） |
 | **0.2.0-rc.2** | 已复验（上一实装版本：八件补丁已重打，`patch-live-audit` 10/10 patched） |
@@ -144,7 +145,7 @@ dsh plugin --profile web add link:<仓库路径>/dsh-miasaki-canvas
 | 桌面端 | `dsh-miasaki-desktop/` | 0.1.0 |
 | Fleet | `dsh-miasaki-fleet/` | 0.22.0 |
 | Canvas | `dsh-miasaki-canvas/` | 0.5.0 |
-| Sidebar | `dsh-miasaki-sidebar/` | 0.10.0 |
+| Sidebar | `dsh-miasaki-sidebar/` | 0.11.0 |
 | SSH | `dsh-miasaki-ssh/` | 0.1.0 |
 | 双模型 | `dsh-miasaki-dual-model/` | 0.1.3 |
 | 外观 | `dsh-miasaki-appearance/` | 0.1.0 |

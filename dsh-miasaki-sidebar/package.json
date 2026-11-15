@@ -1,7 +1,7 @@
 {
   "name": "@miasaki/dsh-sidebar",
-  "version": "0.10.0",
-  "description": "官方右栏的「审查」与「辅助对话」两个 tab；外加底部内嵌多标签终端（Ctrl+`）与系统终端启动器。不安装任何重型侧边栏基座，全部自研。",
+  "version": "0.11.0",
+  "description": "官方右栏的「辅助对话」tab；外加底部内嵌多标签终端（Ctrl+`）与系统终端启动器。审查 tab 已于 2026-11-15 退役（官方 changes-review 接管）。不安装任何重型侧边栏基座，全部自研。",
   "type": "module",
   "main": "index.js",
   "exports": {

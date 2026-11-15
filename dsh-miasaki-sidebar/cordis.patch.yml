@@ -5,9 +5,7 @@
     - id: sidebar
       name: "@miasaki/dsh-sidebar"
       config:
-        # Sidebar metadata (review checklist state from M1 on) lives in its own
-        # directory, deliberately not shared with canvas or synapse data.
-        dataFile: !!js dshHomePath('miasaki-sidebar/state.json')
         # Extra authorities the /sidebar API host check accepts (host or
-        # host:port); localhost and 127.0.0.1 are always allowed.
+        # host:port); localhost and 127.0.0.1 are always allowed. The plugin
+        # writes nothing to disk since the review checklist retired (2026-11-15).
         trustedHosts: []

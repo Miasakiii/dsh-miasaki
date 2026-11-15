@@ -7,8 +7,9 @@ import { dirname, join } from 'node:path'
 /**
  * 官方右栏「开始」引导页的入口胶囊契约（2026-09-10 实机故障的回归锁）。
  *
- * 现象：迁移到官方右栏后，打开右栏是一片**空白** —— 引导页没有渲染出「审查 / 终端」
- * 两个入口胶囊。原因不是注册失败（`sidebar.right.pane.tab` 的两个 body 都在册），
+ * 现象：迁移到官方右栏后，打开右栏是一片**空白** —— 引导页没有渲染出本插件
+ * 注册的入口胶囊（当时是「审查 / 终端」两个，现已全部退役，只剩「辅助对话」）。
+ * 原因不是注册失败（`sidebar.right.pane.tab` 的两个 body 都在册），
  * 而是 guide 条目的文本字段被当成字符串传了：
  *
  *   entry.title()            官方 GuideBody/EntryBox 的调用形态
@@ -38,17 +39,17 @@ function loadGuideEntryFactory() {
 }
 
 test('guide 条目把文本以函数形式暴露（官方按 entry.title() 调用）', () => {
-  const entry = loadGuideEntryFactory()('审查', '收尾自检清单 + 本轮改动 diff', 10)
+  const entry = loadGuideEntryFactory()('辅助对话', '上下文隔离的侧线追问，不打断主任务', 20)
   assert.equal(typeof entry.title, 'function', 'title 必须是函数')
   assert.equal(typeof entry.description, 'function', 'description 必须是函数')
-  assert.equal(entry.title(), '审查')
-  assert.equal(entry.description(), '收尾自检清单 + 本轮改动 diff')
-  assert.equal(entry.order, 10)
+  assert.equal(entry.title(), '辅助对话')
+  assert.equal(entry.description(), '上下文隔离的侧线追问，不打断主任务')
+  assert.equal(entry.order, 20)
   assert.equal(entry.kind, undefined, 'kind 由官方 refresh() 从 definition.kind 注入，条目不自带')
 })
 
 test('官方渲染路径在抽取出的条目上不抛错', () => {
-  const entry = loadGuideEntryFactory()('终端', '把系统终端打开到当前会话的工作目录', 20)
+  const entry = loadGuideEntryFactory()('辅助对话', '上下文隔离的侧线追问', 20)
   assert.doesNotThrow(() => entry.title())
   assert.doesNotThrow(() => entry.description?.())
   // 描述缺省时官方走可选链，不应把 undefined 也变成调用
@@ -57,7 +58,7 @@ test('官方渲染路径在抽取出的条目上不抛错', () => {
 })
 
 test('回归对照：字符串形态正是右栏空白的成因', () => {
-  const broken = { title: '审查', description: '收尾自检清单', order: 10 }
+  const broken = { title: '辅助对话', description: '上下文隔离的侧线追问', order: 20 }
   assert.throws(() => broken.title(), TypeError)
   assert.throws(() => broken.description?.(), TypeError)
 })

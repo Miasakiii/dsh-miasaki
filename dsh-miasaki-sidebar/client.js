@@ -6,49 +6,13 @@ window.__ModuleLoader__.load({
 
     // 自研右栏壳已于 2026-09-10 退役、2026-09-11 完成**第二阶段清理**：推挤 /
     // 抽屉手势 / 自研 tab 栏 / 空态选择页 / 桌面壳让位全部删除，只保留内容层
-    // （审查 UI、内嵌终端底部面板、终端启动器、popover）与官方右栏 tab 类型注册
-    // （自 2026-09-25 起只剩「审查」一个类型，右栏终端退役见 design/CHANGELOG.md）。
-    // 见 design/2026-09-10-migrate-to-official-rightbar.md §3。
+    // （内嵌终端底部面板、终端启动器、辅助对话）与官方右栏 tab 类型注册。
+    // 右栏 tab 类型的退役轨迹：终端 2026-09-25（官方内置终端）、审查 2026-11-15
+    // （官方 `changes-review` 接管）—— 现在只剩「辅助对话」一个类型，见
+    // design/CHANGELOG.md 与 design/2026-09-10-migrate-to-official-rightbar.md。
 
     // Popover 层级：低于 canvas 的全屏浮层（z-index 100）—— 画布盖住右栏是预期行为。
     const PANEL_Z = 60
-    // 审查视图的持久化键。官方右栏不持久化 tab 状态，且 `tabActions` 只有
-    // openResource / openTab / close —— **没有**「更新当前 tab 参数」的通道，
-    // `navigation.params` 只在打开时写入。故视图选择由本插件自管，
-    // 语义降级为「上次查看的视图」（全局单值，跨 tab 与刷新保留）。
-    const REVIEW_VIEW_KEY = 'miasaki-sidebar:review-view'
-
-    // --- 审查视图（原 tab 模型仅剩这一项） --------------------------------
-    const REVIEW_VIEWS = ['unstaged', 'staged', 'all', 'last']
-    const REVIEW_VIEW_LABELS = { unstaged: '未暂存', staged: '已暂存', all: '全部分支更改', last: '上一轮更改' }
-    const REVIEW_DEFAULT_VIEW = 'unstaged'
-
-    // 审查视图的共享存储：模块级 + useSyncExternalStore（DSH React 18.3.1，与 canvas
-    // 的切换器 store 同构）。所有审查 tab 实例看到同一个值，切走再回来与刷新页面都保留。
-    // 退役前它是「每个 tab 实例各记一个视图」；官方右栏下 tab id 由框架生成且刷新即变，
-    // 按 id 记录没有意义，故降级为全局单值。
-    const readStoredReviewView = () => {
-      try {
-        const raw = localStorage.getItem(REVIEW_VIEW_KEY)
-        return REVIEW_VIEWS.includes(raw) ? raw : REVIEW_DEFAULT_VIEW
-      } catch { return REVIEW_DEFAULT_VIEW }
-    }
-    const reviewView = {
-      value: readStoredReviewView(),
-      listeners: new Set(),
-      get: () => reviewView.value,
-      subscribe(listener) {
-        reviewView.listeners.add(listener)
-        return () => reviewView.listeners.delete(listener)
-      },
-      set(view) {
-        if (!REVIEW_VIEWS.includes(view) || view === reviewView.value) return
-        reviewView.value = view
-        try { localStorage.setItem(REVIEW_VIEW_KEY, view) } catch { /* 私有模式：仅内存生效 */ }
-        for (const listener of reviewView.listeners) listener()
-      },
-    }
-
     // --- M2 辅助对话：侧线登记表（design/2026-09-27-sidebar-m2-sidechat-design.md §4.3）---
     // 官方右栏会按会话持久化 tab 骨架（键 `dsh.sidebar-right.v1.<sessionId>`），但持久化的
     // tab 记录只有 { id, kind, contentId, title } —— **不含 params**，还原时 params 恒为
@@ -207,8 +171,8 @@ window.__ModuleLoader__.load({
       } catch { return {} }
     }
 
-    // Module-level + useSyncExternalStore, same shape as the review-view store above:
-    // every sidechat tab instance and the switcher see one value.
+    // Module-level + useSyncExternalStore: every sidechat tab instance and the
+    // switcher see one value.
     const sideChatRegistry = {
       value: readSideChatRegistry(),
       listeners: new Set(),
@@ -270,13 +234,14 @@ window.__ModuleLoader__.load({
 
     // Module-level store for the content layer. The shell's fields (open / width /
     // tabs / active / dragging / drawerOffset / chromeReserve / titlebarVisible /
-    // viewport / sessionId) retired with the shell on 2026-09-11.
+    // viewport / sessionId) retired with the shell on 2026-09-11. `sessionCwd`
+    // feeds the embedded terminal (and was also the retired review tab's cwd).
     const store = {
       state: {
-        reviewCwd: null,
-        // Page-visibility gate: a hidden document must not keep polling the host.
+        sessionCwd: null,
+        // Page-visibility gate: a hidden document must not keep live subscriptions.
         // The official `tab.visible` covers the tab's own visibility; this covers
-        // the window's, and ReviewTab ANDs the two.
+        // the window's, and the sidechat tab ANDs the two.
         pageVisible: typeof document === 'undefined' ? true : document.visibilityState !== 'hidden',
       },
       listeners: new Set(),
@@ -678,7 +643,7 @@ window.__ModuleLoader__.load({
             type: 'attach',
             sessionId,
             shell,
-            cwd: store.get().reviewCwd ?? session.cwd,
+            cwd: store.get().sessionCwd ?? session.cwd,
             cols: viewer.term.cols,
             rows: viewer.term.rows,
             restart: true,
@@ -707,7 +672,7 @@ window.__ModuleLoader__.load({
         const shell = shellId ?? terminalClient.wantedShell
         const tmpId = `tmp-${Date.now().toString(36)}-${terminalClient.order.length}`
         terminalClient.sessions.set(tmpId, {
-          id: tmpId, pending: true, shell, bin: null, pid: null, cwd: store.get().reviewCwd ?? '',
+          id: tmpId, pending: true, shell, bin: null, pid: null, cwd: store.get().sessionCwd ?? '',
           title: '新终端…', live: false, exited: false, exitCode: null, error: '',
         })
         terminalClient.order.push(tmpId)
@@ -721,7 +686,7 @@ window.__ModuleLoader__.load({
         terminalClient.emit()
         await terminalClient.ensureShellPicked()
         const stored = terminalClient.get(viewer.sid)
-        const cwd = store.get().reviewCwd ?? stored?.cwd ?? ''
+        const cwd = store.get().sessionCwd ?? stored?.cwd ?? ''
         if (cwd === '') {
           terminalClient.lastError = '当前会话没有工作区——打开一个带工作区的会话后再新建终端'
           terminalClient.emit()
@@ -755,7 +720,7 @@ window.__ModuleLoader__.load({
             type: 'attach',
             sessionId: viewer.sid, // null = 让 host 新建
             shell: requested ?? pending?.shell ?? terminalClient.wantedShell,
-            cwd: store.get().reviewCwd ?? stored?.cwd ?? '',
+            cwd: store.get().sessionCwd ?? stored?.cwd ?? '',
             cols: viewer.term.cols,
             rows: viewer.term.rows,
             restart: viewer.pendingRestart || requested !== undefined || undefined,
@@ -861,7 +826,7 @@ window.__ModuleLoader__.load({
         // 「点开终端就默认有一个终端」（2026-09-19 二次调整）：一个标签都没有、
         // 当前有工作区且未达上限时直接开一个，不停在空态。shell 探测是 spawn 的
         // 前提（null 会被 host 拒绝），故先 ensureShellPicked。
-        // **跟随 reviewCwd 到位，不再一次性**：面板完全可能在会话列表 ready
+        // **跟随 sessionCwd 到位，不再一次性**：面板完全可能在会话列表 ready
         // 之前就展开（刷新后立刻点终端按钮 / 切 tab 回来），彼时 cwd 还是 null，
         // 旧代码在 refreshFromHost().then 里做一次性检查 ⇒ 面板被永久留在空态
         // （2026-09-27 实机「终端打不开」的第二段原因）。故由 store 订阅驱动：
@@ -870,7 +835,7 @@ window.__ModuleLoader__.load({
           if (options.autoOpen === false) return
           if (terminalTabs.instances.get(id) !== inst) return
           if (terminalClient.order.length > 0) return
-          const cwd = store.get().reviewCwd
+          const cwd = store.get().sessionCwd
           if (cwd === null || cwd === undefined) return
           terminalClient.ensureShellPicked().then(() => {
             if (terminalTabs.instances.get(id) !== inst) return
@@ -879,12 +844,12 @@ window.__ModuleLoader__.load({
           })
         }
         // 空态随 cwd 到位而刷新：文案（「打开一个带工作区的会话后即可启动终端」→
-        // 「当前没有终端标签 — 工作目录 …」）与新建按钮都依赖 reviewCwd，晚到的
+        // 「当前没有终端标签 — 工作目录 …」）与新建按钮都依赖 sessionCwd，晚到的
         // cwd 必须重绘空态，否则用户看到的是过期提示、也没有新建入口。
-        let lastCwd = store.get().reviewCwd
+        let lastCwd = store.get().sessionCwd
         const offStore = store.subscribe(() => {
           if (terminalTabs.instances.get(id) !== inst) return
-          const cwd = store.get().reviewCwd
+          const cwd = store.get().sessionCwd
           if (cwd === lastCwd) return
           lastCwd = cwd
           if (terminalClient.active[inst.key] !== null) return
@@ -1133,7 +1098,7 @@ window.__ModuleLoader__.load({
 
     function ensureEmpty(inst) {
       if (inst.emptyEl !== null && inst.paneHost.contains(inst.emptyEl)) return
-      const cwd = store.get().reviewCwd
+      const cwd = store.get().sessionCwd
       const el = document.createElement('div')
       el.className = 'miasaki-term-empty'
       const text = document.createElement('div')
@@ -1158,7 +1123,7 @@ window.__ModuleLoader__.load({
 
     function addTab(inst, shellId = null) {
       if (inst === undefined) return
-      const cwd = store.get().reviewCwd
+      const cwd = store.get().sessionCwd
       if (cwd === null || cwd === undefined) { terminalToast('打开一个带工作区的会话后即可新建终端'); return }
       if (terminalClient.order.length >= terminalClient.limit) {
         terminalToast(`终端标签已达上限 ${terminalClient.limit} 个，请先关闭一个再新建`)
@@ -1303,7 +1268,7 @@ window.__ModuleLoader__.load({
 
     /** 原「外部系统终端（独立窗口）」：host 在会话 cwd spawn 一个真实终端窗口。 */
     function openExternalTerminal(shellId) {
-      const cwd = store.get().reviewCwd
+      const cwd = store.get().sessionCwd
       if (cwd === null || cwd === undefined) { terminalToast('打开一个带工作区的会话后再启动系统终端'); return }
       fetch('/sidebar/api/terminal/open', {
         method: 'POST',
@@ -1348,7 +1313,7 @@ window.__ModuleLoader__.load({
         const text = terminalClient.lastError
         return { text, actions: [], visible: text !== '' }
       }
-      const cwd = store.get().reviewCwd ?? ''
+      const cwd = store.get().sessionCwd ?? ''
       const problems = []
       if (session.exited === true) problems.push(`已退出（code ${session.exitCode}）`)
       if (session.error !== '' && session.error !== undefined) problems.push(session.error)
@@ -1622,7 +1587,7 @@ window.__ModuleLoader__.load({
       openMenu(anchor) {
         const existing = document.getElementById('miasaki-tb-term-menu')
         if (existing !== null) { existing.remove(); return }
-        const cwd = store.get().reviewCwd
+        const cwd = store.get().sessionCwd
         const menu = document.createElement('div')
         menu.id = 'miasaki-tb-term-menu'
         menu.className = 'dsh-sidebar-popover'
@@ -1723,84 +1688,13 @@ window.__ModuleLoader__.load({
       //     its edge as `.5px solid var(--dsw-alias-border-l3)` — matched here.
       style.textContent = [
         // Popovers: fixed, because their anchors live inside overflow:auto
-        // containers (tab strip / review list head). Radius 8px = DSH's most
-        // common overlay radius (was 10px, an off-ladder value).
+        // containers. Radius 8px = DSH's most common overlay radius (was 10px,
+        // an off-ladder value).
         `.dsh-sidebar-popover{position:fixed;z-index:${PANEL_Z + 1};min-width:150px;max-width:280px;max-height:60vh;overflow:auto;padding:4px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,#d1d5db);background:var(--dsw-alias-bg-layer-1,#fff);box-shadow:0 8px 24px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:1px}`,
         `.dsh-sidebar-menuitem{display:flex;align-items:center;gap:8px;width:100%;min-height:28px;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary,#111827);cursor:pointer;text-align:left;font:var(--dsw-font-xxs-12,12px/18px system-ui)}`,
         `.dsh-sidebar-menuitem:hover:not([disabled]){background:var(--dsw-alias-interactive-bg-hover,#f3f4f6)}`,
         `.dsh-sidebar-menuitem[disabled]{opacity:.45;cursor:not-allowed}`,
         `.dsh-sidebar-menuitem[aria-checked="true"]{font-weight:600}`,
-        `.dsh-sidebar-menutick{flex:none;width:12px;font:var(--dsw-font-xxxs-11,11px/14px system-ui)}`,
-        // 正文容器：不自带 padding（官方右栏的 pane 已有自己的内边距），
-        // 只管滚动与字阶。
-        `.dsh-sidebar-body{flex:1;min-height:0;overflow:auto;font:var(--dsw-font-xs-13,13px/20px system-ui);color:var(--dsw-alias-label-secondary,#6b7280);scrollbar-width:thin;scrollbar-color:var(--dsw-alias-scrollbar-bg-l2,rgba(127,127,127,.3)) transparent}`,
-        `.dsh-sidebar-body strong{color:var(--dsw-alias-label-primary,#111827)}`,
-        // Review tab (v0.5.0): view dropdown + directory groups + per-file
-        // type icon and +N/-M stats. Naming (点名) stays: an unnamed file row
-        // carries a red inset edge, exactly like the pre-v0.5 border.
-        `.dsh-sidebar-review{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}`,
-        `.dsh-sidebar-review-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:none}`,
-        `.dsh-sidebar-viewbtn{display:flex;align-items:center;gap:4px;height:28px;border:1px solid var(--dsw-alias-border-l2,#d1d5db);border-radius:8px;background:transparent;padding:0 8px;color:var(--dsw-alias-label-primary,#111827);cursor:pointer;font:var(--dsw-font-xxs-strong-12,500 12px/18px system-ui)}`,
-        `.dsh-sidebar-viewbtn:hover{background:var(--dsw-alias-interactive-bg-hover,#f3f4f6)}`,
-        `.dsh-sidebar-caret{font:var(--dsw-font-xxxs-11,11px/14px system-ui);color:var(--dsw-alias-label-tertiary,#9ca3af)}`,
-        `.dsh-sidebar-badge{font:var(--dsw-font-xxxs-strong-11,500 11px/14px system-ui);border-radius:999px;padding:2px 8px;line-height:1.4}`,
-        `.dsh-sidebar-badge-warn{background:var(--dsw-static-deepseek-450,#9e1b1b);color:#fff}`,
-        `.dsh-sidebar-badge-ok{background:var(--dsw-alias-interactive-bg-hover,#e5e7eb);color:var(--dsw-alias-label-primary,#111827)}`,
-        `.dsh-sidebar-refresh{margin-left:auto;width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary,#9ca3af);cursor:pointer;font:var(--dsw-font-s-14,14px/22px system-ui);line-height:1}`,
-        `.dsh-sidebar-refresh:hover{background:var(--dsw-alias-interactive-bg-hover,#f3f4f6);color:var(--dsw-alias-label-primary,#111827)}`,
-        `.dsh-sidebar-filelist{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;scrollbar-width:thin;scrollbar-color:var(--dsw-alias-scrollbar-bg-l2,rgba(127,127,127,.3)) transparent}`,
-        `.dsh-sidebar-group{border-bottom:1px solid var(--dsw-alias-border-l3,rgba(0,0,0,.06));flex:none}`,
-        `.dsh-sidebar-group:last-child{border-bottom:0}`,
-        `.dsh-sidebar-group-head{display:flex;align-items:center;gap:6px;width:100%;min-height:28px;padding:3px 4px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary,#6b7280);cursor:pointer;text-align:left;font:var(--dsw-font-xxxs-strong-11,500 11px/14px system-ui)}`,
-        `.dsh-sidebar-group-head:hover{color:var(--dsw-alias-label-primary,#111827)}`,
-        `.dsh-sidebar-grouptoggle{flex:none;width:11px;font:var(--dsw-font-xxxs-11,11px/14px system-ui);color:var(--dsw-alias-label-tertiary,#9ca3af)}`,
-        `.dsh-sidebar-groupdir{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--ds-font-family-code,Consolas,monospace)}`,
-        `.dsh-sidebar-file-entry{display:flex;flex-direction:column}`,
-        `.dsh-sidebar-file-rowwrap{display:flex;align-items:center;gap:2px}`,
-        // List row = DSH's own row spec (jobs/session): 32px tall, 8px radius,
-        // 6px 8px padding, xs-13 type. 2026-09-12: the row's main click now
-        // expands the diff (design §3.3); naming moved to its own leading
-        // button, so the old 17px indent is carried by that button instead.
-        `.dsh-sidebar-file-row{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:6px 8px 6px 2px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary,#111827);cursor:pointer;text-align:left;font:var(--dsw-font-xs-13,13px/20px system-ui)}`,
-        `.dsh-sidebar-file-row:hover{background:var(--dsw-alias-interactive-bg-hover,#f3f4f6)}`,
-        `.dsh-sidebar-mention{flex:none;width:20px;height:20px;display:flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary,#9ca3af);cursor:pointer;font:var(--dsw-font-xxs-12,12px/18px system-ui);line-height:1;padding:0}`,
-        `.dsh-sidebar-mention:hover{background:var(--dsw-alias-interactive-bg-hover,#f3f4f6);color:var(--dsw-alias-label-primary,#111827)}`,
-        // 未点名红描边从行整体移到点名钮上（2026-09-12 §3.3）——提示位更聚焦。
-        `.dsh-sidebar-mention.unnamed{box-shadow:inset 0 0 0 1.5px var(--dsw-static-deepseek-450,#9e1b1b)}`,
-        `.dsh-sidebar-mention.named{color:var(--dsw-alias-state-success-primary,#16a34a)}`,
-        `.dsh-sidebar-revsum{flex:none;display:flex;gap:5px;font:var(--dsw-font-xxxs-strong-11,500 11px/14px system-ui);font-family:var(--ds-font-family-code,Consolas,monospace);color:var(--dsw-alias-label-tertiary,#9ca3af)}`,
-        `.dsh-sidebar-fileicon{flex:none;width:14px;height:14px;display:block}`,
-        `.dsh-sidebar-fname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
-        `.dsh-sidebar-syncdot{flex:none;color:var(--dsw-static-deepseek-450,#9e1b1b);font:var(--dsw-font-xxxs-11,11px/14px system-ui)}`,
-        `.dsh-sidebar-stat{flex:none;display:flex;gap:5px;font:var(--dsw-font-xxxs-strong-11,500 11px/14px system-ui);font-family:var(--ds-font-family-code,Consolas,monospace)}`,
-        `.dsh-sidebar-stat-add{color:var(--dsw-alias-state-success-primary,#16a34a)}`,
-        `.dsh-sidebar-stat-del{color:var(--dsw-alias-state-error-primary,#dc2626)}`,
-        `.dsh-sidebar-stat-binary{color:var(--dsw-alias-label-tertiary,#9ca3af);font-weight:400}`,
-        // --- Diff reader (2026-09-12 §3.2): sticky file head with the diff's
-        // baseline spelled out, hunk headers with git's enclosing-function
-        // hint, dual line-number gutters, soft-wrap first (the #1 readability
-        // fix for a ~400px panel), prev/next hunk jumps, chunked rendering.
-        `.dsh-sidebar-diffhead{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;padding:4px 8px;background:var(--dsw-alias-bg-layer-1,#fff);border-bottom:1px solid var(--dsw-alias-border-l3,rgba(0,0,0,.08))}`,
-        `.dsh-sidebar-diffname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--ds-font-family-code,Consolas,monospace);color:var(--dsw-alias-label-primary,#111827)}`,
-        `.dsh-sidebar-diffbase{flex:none;font:var(--dsw-font-xxxs-11,11px/14px system-ui);color:var(--dsw-alias-label-tertiary,#9ca3af)}`,
-        `.dsh-sidebar-difftool{flex:none;min-width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary,#9ca3af);cursor:pointer;font:var(--dsw-font-xxs-12,12px/18px system-ui);line-height:1;padding:0 4px}`,
-        `.dsh-sidebar-difftool:hover{background:var(--dsw-alias-interactive-bg-hover,#f3f4f6);color:var(--dsw-alias-label-primary,#111827)}`,
-        `.dsh-sidebar-difftool[aria-pressed="true"]{color:var(--dsw-alias-label-primary,#111827)}`,
-        `.dsh-sidebar-hunkhead{padding:2px 8px;font:var(--dsw-font-xxxs-11,11px/14px system-ui);font-family:var(--ds-font-family-code,Consolas,monospace);color:var(--dsw-alias-label-tertiary,#9ca3af);background:var(--dsw-alias-bg-overlay,rgba(127,127,127,.04));user-select:none;white-space:pre;overflow:hidden;text-overflow:ellipsis}`,
-        `.dsh-sidebar-hunkhead.current{color:var(--dsw-alias-label-secondary,#6b7280);box-shadow:inset 2px 0 0 var(--dsw-static-deepseek-450,#9e1b1b)}`,
-        `.dsh-sidebar-dline{display:grid;grid-template-columns:34px 34px 12px minmax(0,1fr);align-items:baseline;font:var(--dsw-font-xxxs-11,11px/14px system-ui);font-family:var(--ds-font-family-code,Consolas,monospace);color:var(--dsw-alias-label-secondary,#6b7280);cursor:pointer}`,
-        `.dsh-sidebar-lnum{text-align:right;padding-right:6px;color:var(--dsw-alias-label-tertiary,#9ca3af);user-select:none}`,
-        `.dsh-sidebar-dsign{text-align:center;user-select:none}`,
-        `.dsh-sidebar-dtext{white-space:pre;min-width:0;padding-right:8px}`,
-        // 换行默认开（窄栏第一可读性）；宽面板可关，回到横向滚动。
-        `.dsh-sidebar-dline.wrap .dsh-sidebar-dtext{white-space:pre-wrap;word-break:break-all}`,
-        `.dsh-sidebar-dline-add{background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#16a34a) 16%,transparent)}`,
-        `.dsh-sidebar-dline-del{background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#dc2626) 14%,transparent)}`,
-        `.dsh-sidebar-dline-add .dsh-sidebar-dtext,.dsh-sidebar-dline-del .dsh-sidebar-dtext{color:var(--dsw-alias-label-primary,#111827)}`,
-        `.dsh-sidebar-dmore{width:100%;border:0;background:transparent;color:var(--dsw-alias-label-tertiary,#9ca3af);cursor:pointer;font:var(--dsw-font-xxxs-strong-11,500 11px/14px system-ui);padding:6px 8px;text-align:left}`,
-        `.dsh-sidebar-dmore:hover{background:var(--dsw-alias-interactive-bg-hover,#f3f4f6);color:var(--dsw-alias-label-primary,#111827)}`,
-        `.dsh-sidebar-diffnote{padding:8px;font:var(--dsw-font-xxxs-11,11px/14px system-ui);color:var(--dsw-alias-label-tertiary,#9ca3af)}`,
-        `.dsh-sidebar-emptyhint{padding:20px;text-align:center;color:var(--dsw-alias-label-tertiary,#9ca3af);font:var(--dsw-font-xxs-12,12px/18px system-ui)}`,
         // --- M2 辅助对话（侧线）------------------------------------------------
         // 侧线头一行：父标题 · 切换器 · 新建；正文交给官方 embedded 会话，样式不越界。
         `.dsh-sidebar-sidechat{display:flex;flex-direction:column;min-height:0;height:100%}`,
@@ -1867,48 +1761,8 @@ window.__ModuleLoader__.load({
       ].join('')
       document.head.append(termStyle)
 
-      // --- Host API access (review §4.1 + terminal §6.1) ------------------
-      const API_PREFIX = '/sidebar/api'
-      // cwd lives in the store, refreshed from the DSH sessions service; the
-      // routes take it as a query param (status/checklist) or in the POST body
-      // (diff/terminal open) — always send both from the caller's payload.
-      const fetchSidebar = (path, opts = {}) => {
-        const cwd = store.get().reviewCwd
-        if (cwd === null || cwd === undefined) return Promise.reject(new Error('当前会话没有工作区'))
-        const url = new URL(API_PREFIX + path, location.origin)
-        url.searchParams.set('cwd', cwd)
-        // The diff route reads cwd from the POST body (not the query param),
-        // so inject it into any JSON body automatically.
-        let body = opts.body
-        if (typeof body === 'string') {
-          try {
-            const parsed = JSON.parse(body)
-            parsed.cwd = cwd
-            body = JSON.stringify(parsed)
-          } catch { /* 非 JSON body 原样透传 */ }
-        }
-        return fetch(url.toString(), { headers: { 'content-type': 'application/json' }, ...opts, ...(body !== undefined ? { body } : {}) })
-          .then(r => r.ok ? r.json() : r.text().then(t => {
-            // 4xx/5xx 的 host 回包是 { error }：把可读文案提出来，替代把整段
-            // JSON 塞进 Error（列表/详情的错误可见化都靠这一步，2026-09-12 §3.1）。
-            let message = t
-            try { message = JSON.parse(t)?.error ?? t } catch { /* 非 JSON 正文原样 */ }
-            return Promise.reject(new Error(message))
-          }))
-      }
-
-      function useReviewCwd() {
-        return react.useSyncExternalStore(store.subscribe, () => store.get().reviewCwd)
-      }
-
-      /** 审查视图（全局单值）。官方右栏下 tab id 由框架生成且刷新即变，
-       *  没有 per-tab 的存储位，故语义为「上次查看的视图」。 */
-      function useReviewView() {
-        return react.useSyncExternalStore(reviewView.subscribe, reviewView.get)
-      }
-
       /** 窗口可见性。与官方 `tab.visible`（tab 自身是否可见）相与使用：隐藏的文档
-       *  不应继续轮询 host。 */
+       *  不应继续维持活订阅（侧线会 retain child 会话）。 */
       function usePageVisible() {
         return react.useSyncExternalStore(store.subscribe, () => store.get().pageVisible)
       }
@@ -1950,9 +1804,9 @@ window.__ModuleLoader__.load({
        * `{ ids, byId, phase, projectionsBySession }`（运行版
        * `@deepseek-ai/dsh-api-session-controller/lib/types/client/sessions/service.js`
        * 的 createSnapshotStore 初值 `:165-167` 与 projectList 的 `list.set` `:561`
-       * 为证）。曾按 `snapshot.current` 取数 ⇒ 恒 undefined ⇒ reviewCwd 恒 null：
+       * 为证）。曾按 `snapshot.current` 取数 ⇒ 恒 undefined ⇒ sessionCwd 恒 null：
        * 底部终端面板永远停在「打开一个带工作区的会话后即可启动终端」空态，
-       * 终端按钮打不开；审查 tab 同样不取数（2026-09-27 实机故障根因）。
+       * 终端按钮打不开（当时未退役的审查 tab 同样不取数；2026-09-27 实机故障根因）。
        *
        * retainedBy 随 publishRetention 落进 list 快照（同文件 `:443-449`），
        * 故 `list.subscribe` 能感知主视图切换；第二路 find 用 retainInfo 的
@@ -1977,496 +1831,6 @@ window.__ModuleLoader__.load({
           const session = snapshot.byId[id]
           return typeof session?.cwd === 'string' && session.cwd !== '' ? session.cwd : null
         } catch { return null }
-      }
-
-      // --- Popover (shared by view menu / tab list / new tab) ---------------
-      // Anchored to a button that may sit inside an overflow:auto container
-      // (tab strip, review head), so the panel is position:fixed and re-measures
-      // on resize/scroll. A pointerdown outside or Escape closes it; a
-      // pointerdown on the anchor is ignored so the button's own toggle wins.
-      function Popover({ anchorRef, onClose, children, align = 'left' }) {
-        const [rect, setRect] = react.useState(null)
-        react.useEffect(() => {
-          const update = () => {
-            const node = anchorRef.current
-            if (node instanceof HTMLElement) setRect(node.getBoundingClientRect())
-          }
-          update()
-          window.addEventListener('resize', update)
-          window.addEventListener('scroll', update, true)
-          return () => {
-            window.removeEventListener('resize', update)
-            window.removeEventListener('scroll', update, true)
-          }
-        }, [anchorRef])
-        react.useEffect(() => {
-          const onPointerDown = event => {
-            const target = event.target
-            if (target instanceof Node && anchorRef.current?.contains(target)) return
-            if (target instanceof Element && target.closest('.dsh-sidebar-popover') !== null) return
-            onClose()
-          }
-          const onKeyDown = event => { if (event.key === 'Escape') onClose() }
-          document.addEventListener('pointerdown', onPointerDown, true)
-          document.addEventListener('keydown', onKeyDown)
-          return () => {
-            document.removeEventListener('pointerdown', onPointerDown, true)
-            document.removeEventListener('keydown', onKeyDown)
-          }
-        }, [anchorRef, onClose])
-        if (rect === null) return null
-        return react.createElement('div', {
-          className: 'dsh-sidebar-popover',
-          role: 'menu',
-          style: {
-            top: `${Math.round(rect.bottom + 4)}px`,
-            ...(align === 'right'
-              ? { right: `${Math.round(Math.max(4, window.innerWidth - rect.right))}px` }
-              : { left: `${Math.round(Math.max(4, rect.left))}px` }),
-            minWidth: `${Math.round(Math.max(rect.width, 150))}px`,
-          },
-        }, children)
-      }
-
-      /** A button that owns a popover; `renderMenu(close)` builds the items. */
-      function MenuButton({ className, label, title, text, align, renderMenu }) {
-        const [open, setOpen] = react.useState(false)
-        const anchorRef = react.useRef(null)
-        const close = react.useCallback(() => setOpen(false), [])
-        return react.createElement(react.Fragment, null,
-          react.createElement('button', {
-            ref: anchorRef,
-            type: 'button',
-            className,
-            'aria-label': label,
-            title: title ?? label,
-            'aria-haspopup': 'menu',
-            'aria-expanded': String(open),
-            onClick: () => setOpen(value => !value),
-          }, text),
-          open && react.createElement(Popover, { anchorRef, align, onClose: close }, renderMenu(close)))
-      }
-
-      // Per-extension icon color. Values are design-owned (not theme tokens):
-      // they carry the file-type identity, while every surface around them
-      // stays on --dsw-alias-* tokens.
-      const FILE_COLORS = {
-        ts: '#3178c6', tsx: '#3178c6', mts: '#3178c6', cts: '#3178c6',
-        js: '#c9a227', jsx: '#c9a227', mjs: '#c9a227', cjs: '#c9a227',
-        json: '#b58900', jsonc: '#b58900', md: '#519aba', markdown: '#519aba',
-        css: '#563d7c', scss: '#c9418f', less: '#563d7c', sass: '#c9418f',
-        html: '#e34c26', htm: '#e34c26', vue: '#41b883', svelte: '#ff3e00',
-        py: '#3572a5', rs: '#dea584', go: '#00add8', java: '#b07219',
-        rb: '#701516', php: '#4f5d95', sh: '#89e051', ps1: '#3b78c3',
-        yml: '#8b8b8b', yaml: '#8b8b8b', toml: '#9c4221', ini: '#8b8b8b',
-        sql: '#e38c00', png: '#a074c4', jpg: '#a074c4', jpeg: '#a074c4',
-        gif: '#a074c4', webp: '#a074c4', svg: '#ffb13b', ico: '#a074c4',
-        lock: '#8b8b8b', txt: '#8b8b8b', log: '#8b8b8b',
-      }
-      const fileColor = path => {
-        const name = path.slice(path.lastIndexOf('/') + 1)
-        const dot = name.lastIndexOf('.')
-        const ext = dot === -1 ? '' : name.slice(dot + 1).toLowerCase()
-        return FILE_COLORS[ext] ?? '#8b8b8b'
-      }
-
-      /** File-type icon: a document glyph tinted by extension. */
-      function FileIcon({ path }) {
-        return react.createElement('svg', {
-          className: 'dsh-sidebar-fileicon',
-          viewBox: '0 0 16 16',
-          'aria-hidden': 'true',
-          style: { color: fileColor(path) },
-        },
-          react.createElement('path', {
-            d: 'M9.4 1.5H4.7a1.2 1.2 0 0 0-1.2 1.2v10.6a1.2 1.2 0 0 0 1.2 1.2h6.6a1.2 1.2 0 0 0 1.2-1.2V5.2L9.4 1.5Z',
-            fill: 'currentColor',
-            opacity: '.25',
-          }),
-          react.createElement('path', {
-            d: 'M9.4 1.5v3.1a.6.6 0 0 0 .6.6h3.1',
-            fill: 'none',
-            stroke: 'currentColor',
-            strokeWidth: '1.2',
-            strokeLinejoin: 'round',
-          }))
-      }
-
-      /** `+N -M` (green/red); binary files and stat-less entries show a dash. */
-      function StatCell({ add, del, binary }) {
-        if (binary === true) return react.createElement('span', { className: 'dsh-sidebar-stat-binary' }, 'bin')
-        return react.createElement('span', { className: 'dsh-sidebar-stat' },
-          react.createElement('span', { className: 'dsh-sidebar-stat-add' }, typeof add === 'number' ? `+${add}` : '-'),
-          react.createElement('span', { className: 'dsh-sidebar-stat-del' }, typeof del === 'number' ? `-${del}` : '-'))
-      }
-
-      /** Group entries by directory; a group's stats are the sum of its files. */
-      const groupEntries = entries => {
-        const groups = new Map()
-        for (const entry of entries) {
-          const normalized = entry.path.replace(/\\/g, '/')
-          const slash = normalized.lastIndexOf('/')
-          const dir = slash === -1 ? '' : normalized.slice(0, slash)
-          const name = slash === -1 ? normalized : normalized.slice(slash + 1)
-          if (!groups.has(dir)) groups.set(dir, { dir, label: dir === '' ? './' : `${dir}/`, entries: [], add: 0, del: 0, counted: 0 })
-          const group = groups.get(dir)
-          group.entries.push({ ...entry, name })
-          if (typeof entry.add === 'number') { group.add += entry.add; group.counted += 1 }
-          if (typeof entry.del === 'number') group.del += entry.del
-        }
-        return [...groups.values()].sort((a, b) => a.dir.localeCompare(b.dir))
-      }
-
-      // Review tab: view dropdown (未暂存 / 已暂存 / 全部分支更改 / 上一轮更改)
-      // over directory groups. Naming, diff expansion, the 60s TTL and the
-      // visible gate are unchanged from v0.4 — only presentation moved.
-      // 官方右栏正文：框架经 slot 的 inject face 注入 useTabInfo（无需 import）。
-      // 见 design/2026-09-10-migrate-to-official-rightbar.md。
-      function ReviewTab(props) {
-        const tabInfo = props.useTabInfo()
-        const windowVisible = usePageVisible()
-        const visible = tabInfo.tab.visible && windowVisible
-        const cwd = useReviewCwd()
-        const view = useReviewView()
-        const [entries, setEntries] = react.useState([])
-        const [statusMeta, setStatusMeta] = react.useState(null)
-        const [loading, setLoading] = react.useState(true)
-        // 列表错误可见化（2026-09-12 §3.1）：不再静默吞掉——此前 .catch 只把
-        // loading 置 false，用户在「host 不可达」时看到的是假的「无改动」。
-        const [listError, setListError] = react.useState(null)
-        const [docSync, setDocSync] = react.useState({ pending: [] })
-        const [notes, setNotes] = react.useState({})
-        const [refreshTick, setRefreshTick] = react.useState(0)
-        // 手风琴（2026-09-12 §3.3）：同时只展开一个文件的 diff。
-        const [expandedPath, setExpandedPath] = react.useState(null)
-        // Directory groups start COLLAPSED (user decision 2026-09-08): the set
-        // holds the EXPANDED dirs, so an empty set is the default state.
-        const [openGroups, setOpenGroups] = react.useState(new Set())
-
-        react.useEffect(() => {
-          if (cwd === null) { setLoading(false); return }
-          let cancelled = false
-          let timer = null
-          const fetchAll = () => {
-            if (cancelled) return
-            setLoading(true)
-            // `view` is a dependency: switching the dropdown refetches at once
-            // (user decision — switch implies pull, no manual refresh needed).
-            fetchSidebar('/review/status?view=' + encodeURIComponent(view))
-              .then(d => {
-                if (cancelled) return
-                if (d.status) {
-                  setEntries(d.status.entries ?? [])
-                  setStatusMeta(d.status)
-                  setDocSync(d.docSync ?? { pending: [] })
-                }
-                setListError(null)
-                setLoading(false)
-              })
-              .catch(error => {
-                if (cancelled) return
-                // fetch 的网络层失败是 TypeError（host 不在跑）；4xx/5xx 已被
-                // fetchSidebar 解析成 host 的可读 error 文案。
-                setListError(error instanceof TypeError ? { kind: 'unreachable' } : { kind: 'error', message: error.message })
-                setLoading(false)
-              })
-          }
-          fetchAll()
-          // 60s TTL while the tab is actually visible; a hidden page skips the
-          // tick (the effect re-runs and refreshes at once when it returns).
-          timer = window.setInterval(() => { if (visible) fetchAll() }, 60_000)
-          return () => { cancelled = true; window.clearInterval(timer) }
-        }, [cwd, view, refreshTick, visible])
-
-        react.useEffect(() => {
-          if (cwd === null) return
-          let cancelled = false
-          fetchSidebar('/review/checklist')
-            .then(d => { if (!cancelled && d.checklist) setNotes(d.checklist.notes ?? {}) })
-            .catch(() => {})
-          return () => { cancelled = true }
-        }, [cwd, refreshTick])
-
-        if (cwd === null) {
-          return react.createElement('div', { className: 'dsh-sidebar-body' },
-            react.createElement('p', null, '打开一个会话后即可查看审查数据。'))
-        }
-
-        const groups = groupEntries(entries)
-        const unnamedCount = entries.filter(entry => !(notes[entry.path] || '').trim()).length
-        const syncMissing = (docSync.pending ?? []).flatMap(p => p.missing)
-        const allNamed = entries.length > 0 && unnamedCount === 0
-        // 头部汇总（2026-09-12 §3.4 的轻量部分）：`N 文件 +A −D`；任一文件
-        // 统计缺失（binary / 超限未计数）就只显示占位号，不给出错误的合计。
-        const addTotal = entries.length > 0 && entries.every(e => typeof e.add === 'number')
-          ? entries.reduce((n, e) => n + e.add, 0) : null
-        const delTotal = entries.length > 0 && entries.every(e => typeof e.del === 'number')
-          ? entries.reduce((n, e) => n + e.del, 0) : null
-        const emptyHint = statusMeta?.noCommits === true && view === 'last'
-          ? '仓库还没有提交，尚无「上一轮更改」'
-          : view === 'last' ? '最近一次提交没有改动' : '这个视图下没有改动'
-        const toggleGroup = dir => setOpenGroups(prev => {
-          const next = new Set(prev)
-          if (next.has(dir)) next.delete(dir)
-          else next.add(dir)
-          return next
-        })
-        // 手风琴：点开一个文件时收起上一个；再点同一个即收起。
-        const toggleExpand = path => setExpandedPath(prev => (prev === path ? null : path))
-        const toggleNote = path => {
-          const current = (notes[path] || '').trim()
-          const next = { ...notes, [path]: current !== '' ? '' : '已点名' }
-          setNotes(next)
-          fetchSidebar('/review/checklist', {
-            method: 'POST',
-            body: JSON.stringify({ patch: { notes: { [path]: current !== '' ? '' : '已点名' } } }),
-          }).catch(() => {})
-        }
-        const refresh = () => setRefreshTick(t => t + 1)
-
-        return react.createElement('div', { className: 'dsh-sidebar-review' },
-          react.createElement('div', { className: 'dsh-sidebar-review-head' },
-            react.createElement(MenuButton, {
-              className: 'dsh-sidebar-viewbtn',
-              label: '审查视图',
-              title: '切换审查视图',
-              text: [REVIEW_VIEW_LABELS[view], react.createElement('span', { key: 'caret', className: 'dsh-sidebar-caret' }, '▾')],
-              renderMenu: close => REVIEW_VIEWS.map(item => react.createElement('button', {
-                key: item,
-                type: 'button',
-                role: 'menuitemradio',
-                'aria-checked': String(item === view),
-                className: 'dsh-sidebar-menuitem',
-                onClick: () => { reviewView.set(item); close() },
-              }, react.createElement('span', { className: 'dsh-sidebar-menutick' }, item === view ? '✓' : ''), REVIEW_VIEW_LABELS[item])),
-            }),
-            entries.length > 0 && react.createElement('span', {
-              className: 'dsh-sidebar-revsum',
-              title: [statusMeta?.branch, statusMeta?.head].filter(Boolean).join(' @ ') || undefined,
-            },
-              `${entries.length} 文件`,
-              react.createElement('span', { className: 'dsh-sidebar-stat-add' }, addTotal === null ? '+' : `+${addTotal}`),
-              react.createElement('span', { className: 'dsh-sidebar-stat-del' }, delTotal === null ? '−' : `−${delTotal}`)),
-            react.createElement('span', { className: 'dsh-sidebar-badge ' + (allNamed ? 'dsh-sidebar-badge-ok' : 'dsh-sidebar-badge-warn') },
-              entries.length === 0 ? '无改动' : (allNamed ? '全部点名' : `${unnamedCount} 条未点名`)),
-            react.createElement('button', {
-              type: 'button',
-              className: 'dsh-sidebar-refresh',
-              title: '刷新',
-              onClick: refresh,
-            }, '↻')),
-          react.createElement('div', { className: 'dsh-sidebar-filelist' },
-            loading && entries.length === 0
-              ? react.createElement('div', { className: 'dsh-sidebar-emptyhint' }, '载入中…')
-              : listError !== null
-                ? react.createElement('div', { className: 'dsh-sidebar-emptyhint' },
-                    listError.kind === 'unreachable'
-                      ? '无法连接 DSH host——请确认 dsh web 正在运行（host 半改动需重启 dsh web 才生效）。'
-                      : '审查数据加载失败：' + listError.message)
-                : entries.length === 0
-                  ? react.createElement('div', { className: 'dsh-sidebar-emptyhint' }, emptyHint)
-                  : groups.map(group => {
-                    const isGroupOpen = openGroups.has(group.dir)
-                    return react.createElement('div', { key: group.dir, className: 'dsh-sidebar-group' },
-                      react.createElement('button', {
-                        type: 'button',
-                        className: 'dsh-sidebar-group-head',
-                        'aria-expanded': String(isGroupOpen),
-                        title: isGroupOpen ? '收起目录' : '展开目录',
-                        onClick: () => toggleGroup(group.dir),
-                      },
-                        react.createElement('span', { className: 'dsh-sidebar-grouptoggle' }, isGroupOpen ? '▾' : '▸'),
-                        react.createElement('span', { className: 'dsh-sidebar-groupdir' }, group.label),
-                        react.createElement(StatCell, {
-                          add: group.counted > 0 ? group.add : null,
-                          del: group.counted > 0 ? group.del : null,
-                        })),
-                      isGroupOpen && group.entries.map(entry => {
-                        const note = (notes[entry.path] || '').trim()
-                        const isDiffOpen = expandedPath === entry.path
-                        return react.createElement('div', { key: entry.path, className: 'dsh-sidebar-file-entry' },
-                          react.createElement('div', { className: 'dsh-sidebar-file-rowwrap' },
-                            // 点名钮（2026-09-12 §3.3）：从「行主点击」降位为行首
-                            // 独立标记，红描边提示随钮走；主点击让位给「看变更」。
-                            react.createElement('button', {
-                              type: 'button',
-                              className: 'dsh-sidebar-mention' + (note !== '' ? ' named' : ' unnamed'),
-                              title: note !== '' ? `已点名：${note}（点击取消）` : '未点名——点击标记为已点名',
-                              'aria-pressed': String(note !== ''),
-                              'aria-label': (note !== '' ? '取消点名 ' : '点名 ') + entry.path,
-                              onClick: () => toggleNote(entry.path),
-                            }, note !== '' ? '✓' : '◦'),
-                            // 主点击 = 展开 / 收起 diff（审查的第一职责是看懂改了什么）。
-                            react.createElement('button', {
-                              type: 'button',
-                              className: 'dsh-sidebar-file-row',
-                              title: isDiffOpen ? '收起变更' : '查看变更',
-                              'aria-expanded': String(isDiffOpen),
-                              onClick: () => toggleExpand(entry.path),
-                            },
-                              react.createElement(FileIcon, { path: entry.path }),
-                              react.createElement('span', { className: 'dsh-sidebar-fname' }, entry.name),
-                              syncMissing.length > 0 && react.createElement('span', { className: 'dsh-sidebar-syncdot' }, '⚠'),
-                              react.createElement(StatCell, { add: entry.add, del: entry.del, binary: entry.binary }))),
-                          isDiffOpen && react.createElement(DiffViewer, { entry, view, refreshTick }))
-                      }))
-                  })))
-      }
-
-      // --- Line-level diff reader（2026-09-12 §3.2 重做）----------------------
-      // 每行双行号槽 + 符号列 + 内容列（grid）；hunk 头带 git 的函数上下文尾串；
-      // 换行默认开（窄栏第一可读性）、宽面板可关；上下文档位以 context=N 整档
-      // 重取（不在本地补行——本地补的行与基线可能漂移）；变更跳转在 hunk 间
-      // 滚动；单文件超 2000 行分段渲染（「显示更多」按档放量）。
-      // diff 行点击 = 复制 `path:line`（§3.3 行级动作，可直接喂给对话）。
-      const DIFF_CONTEXT_OPTIONS = [3, 10, 25, 64]
-      const DIFF_RENDER_STEP = 2000
-      const BASELINE_LABELS = { index: '索引', HEAD: 'HEAD', 'HEAD^': 'HEAD^' }
-
-      function DiffViewer({ entry, view, refreshTick }) {
-        const cwd = useReviewCwd()
-        const [diff, setDiff] = react.useState(null)
-        const [baseline, setBaseline] = react.useState(null)
-        const [state, setState] = react.useState('loading') // loading | done | error | unreachable
-        const [errorMessage, setErrorMessage] = react.useState('')
-        const [context, setContext] = react.useState(3)
-        const [wrap, setWrap] = react.useState(true)
-        const [renderLimit, setRenderLimit] = react.useState(DIFF_RENDER_STEP)
-        const [currentHunk, setCurrentHunk] = react.useState(-1)
-        const [copied, setCopied] = react.useState('')
-        const hunkRefs = react.useRef([])
-        const copiedTimer = react.useRef(null)
-        const path = entry.path
-
-        react.useEffect(() => {
-          let cancelled = false
-          setState('loading')
-          setErrorMessage('')
-          fetchSidebar('/review/diff', {
-            method: 'POST',
-            body: JSON.stringify({ path, view, from: entry.from ?? null, revision: entry.revision ?? null, context }),
-          })
-            .then(d => {
-              if (cancelled) return
-              setDiff(d.diff ?? null)
-              setBaseline(d.baseline ?? null)
-              setRenderLimit(DIFF_RENDER_STEP)
-              setCurrentHunk(-1)
-              setState('done')
-            })
-            .catch(error => {
-              if (cancelled) return
-              // fetch 的网络层失败是 TypeError；4xx/5xx 已带 host 的可读文案。
-              if (error instanceof TypeError) setState('unreachable')
-              else { setErrorMessage(error.message); setState('error') }
-            })
-          return () => { cancelled = true }
-          // view / from / revision / refreshTick / cwd 全部进依赖（§3.1 的三
-          // 个同源缺陷都在这里收口：切视图不重取、刷新不重取、会话切换后
-          // 同名文件仍显示旧工作区的内容）。last 视图的 revision 是 HEAD——
-          // 列表与详情之间 HEAD 前进也会强制重取。
-        }, [path, view, entry.from, entry.revision, refreshTick, context, cwd])
-
-        react.useEffect(() => () => { if (copiedTimer.current !== null) clearTimeout(copiedTimer.current) }, [])
-
-        if (state === 'loading') return react.createElement('div', { className: 'dsh-sidebar-diffnote' }, '加载 diff…')
-        if (state === 'unreachable') return react.createElement('div', { className: 'dsh-sidebar-diffnote' }, '无法连接 DSH host——请确认 dsh web 正在运行。')
-        if (state === 'error') return react.createElement('div', { className: 'dsh-sidebar-diffnote' }, 'diff 加载失败：' + errorMessage)
-        if (!diff || diff.binary) return react.createElement('div', { className: 'dsh-sidebar-diffnote' }, '二进制文件，无行级 diff')
-        if (!diff.hunks || diff.hunks.length === 0) return react.createElement('div', { className: 'dsh-sidebar-diffnote' }, '无行级变更')
-
-        // 分段渲染：行预算用完的 hunk 整体延后（不截半行）。
-        let budget = renderLimit
-        let renderedLines = 0
-        const visible = []
-        for (const hunk of diff.hunks) {
-          if (budget <= 0) break
-          const take = hunk.lines.slice(0, budget)
-          renderedLines += take.length
-          budget -= take.length
-          visible.push(take.length === hunk.lines.length ? hunk : { ...hunk, lines: take })
-        }
-        const totalLines = diff.hunks.reduce((n, h) => n + h.lines.length, 0)
-
-        const copyLine = lineNo => {
-          const target = `${path}:${lineNo}`
-          try { navigator.clipboard?.writeText(target) } catch { return }
-          setCopied(target)
-          if (copiedTimer.current !== null) clearTimeout(copiedTimer.current)
-          copiedTimer.current = setTimeout(() => setCopied(''), 1600)
-        }
-        // 跳转以「已渲染」的 hunk 为界——未渲染的分段先点「显示更多」。
-        const jumpHunk = dir => {
-          const total = visible.length
-          if (total === 0) return
-          const next = ((currentHunk + dir) % total + total) % total
-          setCurrentHunk(next)
-          hunkRefs.current[next]?.scrollIntoView({ block: 'nearest' })
-        }
-
-        return react.createElement('div', null,
-          react.createElement('div', { className: 'dsh-sidebar-diffhead' },
-            react.createElement('span', { className: 'dsh-sidebar-diffname', title: path }, path),
-            react.createElement(StatCell, { add: entry.add, del: entry.del, binary: entry.binary }),
-            baseline !== null && react.createElement('span', {
-              className: 'dsh-sidebar-diffbase',
-              title: '此 diff 的对比基线（随视图而定）',
-            }, '对比 ' + (BASELINE_LABELS[baseline] ?? baseline)),
-            react.createElement(MenuButton, {
-              className: 'dsh-sidebar-difftool',
-              label: '上下文行数',
-              title: '上下文行数（重取 diff）',
-              text: '±' + context,
-              align: 'right',
-              renderMenu: close => DIFF_CONTEXT_OPTIONS.map(n => react.createElement('button', {
-                key: n,
-                type: 'button',
-                role: 'menuitemradio',
-                'aria-checked': String(n === context),
-                className: 'dsh-sidebar-menuitem',
-                onClick: () => { setContext(n); close() },
-              }, react.createElement('span', { className: 'dsh-sidebar-menutick' }, n === context ? '✓' : ''), n === 64 ? '64（接近全部）' : `±${n} 行`)),
-            }),
-            react.createElement('button', {
-              type: 'button',
-              className: 'dsh-sidebar-difftool',
-              'aria-pressed': String(wrap),
-              title: wrap ? '换行：开（点击改为横向滚动）' : '换行：关（点击恢复自动换行）',
-              onClick: () => setWrap(w => !w),
-            }, '⏎'),
-            react.createElement('button', {
-              type: 'button', className: 'dsh-sidebar-difftool', title: '上一处变更',
-              'aria-label': '上一处变更', onClick: () => jumpHunk(-1),
-            }, '↑'),
-            react.createElement('button', {
-              type: 'button', className: 'dsh-sidebar-difftool', title: '下一处变更',
-              'aria-label': '下一处变更', onClick: () => jumpHunk(1),
-            }, '↓')),
-          copied !== '' && react.createElement('div', { className: 'dsh-sidebar-diffnote' }, '已复制 ' + copied),
-          diff.truncated && react.createElement('div', { className: 'dsh-sidebar-diffnote' }, 'diff 过长，仅显示前 20000 行'),
-          visible.map((hunk, hi) => react.createElement('div', { key: hi },
-            react.createElement('div', {
-              ref: node => { hunkRefs.current[hi] = node },
-              className: 'dsh-sidebar-hunkhead' + (hi === currentHunk ? ' current' : ''),
-            }, hunk.header ?? `@@ -${hunk.oldStart} +${hunk.newStart} @@`),
-            hunk.lines.map((line, li) => react.createElement('div', {
-              key: li,
-              className: 'dsh-sidebar-dline dsh-sidebar-dline-' + line.t + (wrap ? ' wrap' : ''),
-              title: '点击复制 ' + path + ':' + (line.b ?? line.a ?? ''),
-              onClick: () => {
-                const lineNo = line.b ?? line.a
-                if (lineNo !== null && lineNo !== undefined) copyLine(lineNo)
-              },
-            },
-              react.createElement('span', { className: 'dsh-sidebar-lnum' }, line.a ?? ''),
-              react.createElement('span', { className: 'dsh-sidebar-lnum' }, line.b ?? ''),
-              react.createElement('span', { className: 'dsh-sidebar-dsign' }, line.t === 'add' ? '+' : line.t === 'del' ? '-' : ' '),
-              react.createElement('span', { className: 'dsh-sidebar-dtext' }, line.s || ''))))),
-          renderedLines < totalLines && react.createElement('button', {
-            type: 'button',
-            className: 'dsh-sidebar-dmore',
-            onClick: () => setRenderLimit(n => n + DIFF_RENDER_STEP),
-          }, `还有 ${(totalLines - renderedLines).toLocaleString()} 行——显示更多`))
       }
 
       // --- M2 辅助对话：侧线 tab 正文 + 其子槽正文 ---------------------------
@@ -2657,19 +2021,13 @@ window.__ModuleLoader__.load({
       }
 
       // --- 官方右栏 tab 类型注册（自研壳 2026-09-10 退役）-------------------
-      // 注册两个 tab 类型：审查（M1）与辅助对话（M2）。终端曾是第三个类型，2026-09-25 退役：
-      // 官方右栏已内置终端（多标签 / Shell 选择 / 刷新恢复），本项目沿用官方策略不再自建
-      // 右栏终端，内嵌终端收敛为底部面板单形态（Ctrl+` / 标题栏按钮）；决策见 CHANGELOG。
+      // 现在只注册**一个** tab 类型：辅助对话（M2）。两次退役：
+      //   · 终端 2026-09-25 —— 官方右栏已内置终端（多标签 / Shell 选择 / 刷新恢复），
+      //     沿用官方策略，内嵌终端收敛为底部面板单形态（Ctrl+` / 标题栏按钮）；
+      //   · 审查 2026-11-15 —— 官方 `changes-review`（`@deepseek-ai/dsh-client-ui-deliverables`
+      //     在 builtin 档注册）接管「看本轮改了什么」，自研审查 tab 整体退役。
       // 打开入口：官方 tab 条的「添加控件」→ 引导页 → 本插件注册的入口胶囊。
       const RIGHT_BAR_TABS = [
-        {
-          id: '@miasaki/dsh-sidebar/review',
-          kind: 'review',
-          title: '审查',
-          description: '收尾自检清单 + 本轮改动 diff',
-          order: 10,
-          Body: ReviewTab,
-        },
         {
           id: '@miasaki/dsh-sidebar/sidechat',
           kind: 'sidechat',
@@ -2690,8 +2048,8 @@ window.__ModuleLoader__.load({
           // guide 条目的 title / description 必须是**函数**（见 rightBarGuideEntry）。
           //
           // priority 显式写 'extension'（2026-09-21）：与官方默认值相同，写出来是**为了让它可见**。
-          // 说明：审查 tab 的 kind 是 'review'，官方的改动审阅用 'changes-review'，二者不撞；
-          // 辅助对话用 'sidechat'，与官方内置 kind 也不撞。
+          // 说明：辅助对话用 kind 'sidechat'，与官方内置 kind（以及官方改动审阅的
+          // 'changes-review'）都不撞。
           disposers.push(ctx.sidebarRightTabs.register({
             id: tab.id,
             kind: tab.kind,
@@ -2718,14 +2076,14 @@ window.__ModuleLoader__.load({
         { name: SIDECHAT_CHILD_SLOT },
         SideChatConversation)), 'sidebar: sidechat conversation slot')
 
-      // --- Session 跟随：审查 tab 需要当前会话的 cwd -----------------------
+      // --- Session 跟随：底部终端需要当前会话的 cwd -------------------------
       // 原壳的推挤 / watchdog / chrome reserve 随壳退役，这里只留内容层需要的同步。
-      store.set({ reviewCwd: currentSessionCwd() })
+      store.set({ sessionCwd: currentSessionCwd() })
       const unsubscribeSessions = ctx.sessions.list.subscribe(() => {
         const cwd = currentSessionCwd()
-        if (cwd !== store.get().reviewCwd) store.set({ reviewCwd: cwd })
+        if (cwd !== store.get().sessionCwd) store.set({ sessionCwd: cwd })
       })
-      // 窗口可见性：隐藏时审查 tab 跳过 60s TTL 轮询（与官方 tab.visible 相与）。
+      // 窗口可见性：页面隐藏时侧线停掉活订阅（与官方 tab.visible 相与）。
       const onVisibilityChange = () => store.set({ pageVisible: document.visibilityState !== 'hidden' })
       document.addEventListener('visibilitychange', onVisibilityChange)
 
@@ -2786,7 +2144,6 @@ window.__ModuleLoader__.load({
         bottomPanel.dispose()
         titlebarButton.dispose()
         store.listeners.clear()
-        reviewView.listeners.clear()
         terminalClient.listeners.clear()
         style.remove()
         termStyle.remove()

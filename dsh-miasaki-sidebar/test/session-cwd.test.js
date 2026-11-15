@@ -8,14 +8,14 @@ import { dirname, join } from 'node:path'
  * 主视图会话取数契约（2026-09-27 实机故障的回归锁）。
  *
  * 现象：用户点终端按钮，底部面板出来了但里面只有空态「打开一个带工作区的会话后
- * 即可启动终端」，终端打不开；审查 tab 同样不取数。
+ * 即可启动终端」，终端打不开（当时未退役的审查 tab 同样不取数）。
  *
  * 根因：`currentSessionCwd()` 按 `ctx.sessions.list.getSnapshot().current` 取
  * 「当前会话」，而会话列表快照**没有 current 字段** —— SessionListState 恒为
  * `{ ids, byId, phase, projectionsBySession }`（运行版
  * `@deepseek-ai/dsh-api-session-controller/lib/types/client/sessions/service.js`
  * 的 createSnapshotStore 初值与 projectList 的 list.set 为证）。于是
- * `snapshot.current` 恒 undefined ⇒ reviewCwd 恒 null ⇒ 终端的 cwd 守卫
+ * `snapshot.current` 恒 undefined ⇒ sessionCwd 恒 null ⇒ 终端的 cwd 守卫
  * （`当前会话没有工作区`）与空态永远跳过自动开标签。
  *
  * 正确判据与官方 ui-session 的 publishMain 同款：`retainedBy.mainView > 0`

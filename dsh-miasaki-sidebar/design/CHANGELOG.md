@@ -2,6 +2,60 @@
 
 本文件记录 `dsh-miasaki-sidebar/` 线的设计决策与变更。
 
+## 2026-11-15 · v0.11.0：右栏「审查」tab 整体退役，官方 `changes-review` 接管
+
+**触发（用户拍板）**：「miasaki桌面端的右侧边栏审查功能可以下了，用官方的」。
+
+**事实核查（官方已具备，非功能缺口）**：官方 `changes-review` tab 由
+`@deepseek-ai/dsh-client-ui-deliverables` 在 **builtin 档**注册（本机 asar 内包版本 `0.2.2-rc.3`，
+随 `dsh-web-app` 提供）：已完成轮次的「改动文件卡片」点文件行 → `sidebarRight.openResource`
+打开 `dsh-resource://changes-review/session/<sessionId>/<seq>/<turn>`，按文件下标切换对比
+（左右分栏 / 自动换行 / 文件选择器 / 二进制与超限提示）。`web-app` 已在 miasaki profile 的
+bundles 里 ⇒ 官方入口本就可用，自研审查与它**功能重叠**。
+
+**决策：整体退役，而不是「隐藏 tab」** —— 与 2026-09-25 右栏终端退役同一口径
+（「官方有就不重造」）。两个审查入口并存正是这次要消除的重复；只隐藏会让 `/review/*` 数据面
+与 `ChecklistStore` 变成无人消费的死代码，且下一个读代码的人无法判断该走哪套。
+
+**client 半（`client.js` 2798 → 2155 行）**：
+- 删除 `reviewView` 全局视图 store（localStorage 键 `miasaki-sidebar:review-view` 不再读写）、
+  `REVIEW_VIEWS` / 标签 / 默认值、`ReviewTab`、`DiffViewer`、目录分组与文件图标、
+  `fetchSidebar` / `useReviewCwd` / `useReviewView`、审查专用 CSS（`.dsh-sidebar-review*`、
+  `.dsh-sidebar-file*`、`.dsh-sidebar-diff*`、`.dsh-sidebar-stat*`、`.dsh-sidebar-badge*`、
+  `.dsh-sidebar-emptyhint`、`.dsh-sidebar-body`）与 60s TTL 轮询；
+- `RIGHT_BAR_TABS` 只剩**辅助对话**一个类型（`kind: 'sidechat'`）；
+- `store.reviewCwd` → **`store.sessionCwd`**：字段本义是「当前主视图会话的工作目录」，
+  底部终端一直在用；旧名随审查退役一并订正，避免下一个人以为它还是审查专用。
+
+**host 半（`index.js` 1343 → 825 行）**：
+- 删除 git 数据面：`GIT_BIN` / `runGit` / 四视图 `reviewStatus` / `diffForView` /
+  `parseStatusRows` / `parseNumstatZ` / `parseNameStatusZ` / `parseUnifiedDiff` /
+  `verifyDocSync` / `unquoteGitPath` / `normalizeDiffContext` 与全部相关常量；
+- 删除 `ChecklistStore` 与 `/sidebar/api/review/{status,diff,checklist}` 四个路由；
+- `createApi` 不再要求 `dataFile`（插件从此**不写盘**），`cordis.patch.yml` 同步删除
+  `dataFile` 配置；`throwConfig` 随之删除；
+- 保留：三条信任围栏、`resolveWorkdir`、终端启动器、`TerminalHub`、一次性 token 闸门、
+  xterm 静态资源与 `/sidebar/ws/terminal`。**旧客户端打已退役路由会得到 404**（显式，不静默 200）。
+
+**测试**：四个审查测试文件整份删除（`review-data` / `review-grouping` / `review-view-store` /
+`review-view`，共 24 例），`api-routing` 删掉 4 个审查路由用例、新增 1 个「已退役路由必须 404」用例，
+`rightbar-guide` 的样例文案改为辅助对话；
+新增 **`test/review-retired.test.js`（4 例）**作为**防回潮闸门**：断言 client 不再注册
+`review` 类型/不再请求 `/review/*`/审查样式类已清空、host 不再导出审查符号且不再有
+git 子进程与 checklist 落盘，同时正向断言辅助对话、终端与围栏仍在。单测 **108 → 85 例**
+（净减 23），`verify-all sidebar` 13 → **10/10**（2 语法 + 8 测试文件）。
+
+**文档**：README 重写（只剩辅助对话 + 终端，加「已退役」表）；`package.json` 版本
+0.10.0 → **0.11.0**、description 同步；`docs/ENGINEERING.md` 线表、根 README 门面与
+version ledger、`AGENTS.md` 线表、验收矩阵 §3.4 同步。
+
+**待实机（需重启 miasaki 桌面端后端）**：① 官方右栏引导页只剩「辅助对话」一个入口胶囊；
+② 若右栏此前开着自研「审查」tab，重启后官方会从**它自己的 layout 持久化**（`dsh.sidebar-right.v1.<sessionId>`）
+恢复该 tab —— 类型已注销，故标题仍是「审查」、正文显示官方的「不可用」占位（`bodiesFor` 的
+`tab.unavailable` fallback，读官方源码确认**不会崩**）；**手动关掉一次即可**，之后不再出现；
+③ 会话末尾改动文件卡片点文件行能打开官方 `changes-review`（这是本次退役的能力接替面）；
+④ 底部终端与辅助对话全能力不变。**官方 `changes-review` 的实际观感（分栏/换行/文件切换）由用户走查。**
+
 ## 2026-10-20 · a1dc8：内嵌终端会话上限的并发预留 + 重启串行化（孤儿 PTY）
 
 **背景**：代码扫描报告 a1dc8（CWE-362）的核实结论成立 —— `TerminalHub.ensureSession`
