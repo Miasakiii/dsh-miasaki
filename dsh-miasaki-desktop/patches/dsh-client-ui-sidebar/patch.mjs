@@ -48,16 +48,16 @@ const ORIGINAL_FILE = join(BASELINE, 'client.original.js')
 
 export const TARGET_PACKAGE = '@deepseek-ai/dsh-client-ui-sidebar'
 /** DSH 版本基线：锚点文本与原始 baseline 都取自这个版本。 */
-export const BASELINE_DSH_VERSION = '0.2.1-rc.5'
+export const BASELINE_DSH_VERSION = '0.2.2-rc.3'
 /** 官方原版 client.js 的 SHA-256（与安装目录的 client.js.dsh-bak 逐字节一致）。 */
-export const ORIGINAL_SHA256 = '2D352387E6FD4B320B4E41FE047FF1A3DAD4F9681088C7F6AADE712263811556'
+export const ORIGINAL_SHA256 = 'CA42B30E3BAF3BB1503D93A35C83AE668A45643C2E51F24B4C01C412B7479B76'
 /**
  * 应用本补丁后的 SHA-256。
  *
  * 与 conversation 补丁同：**不存 patched 全文**（5 处插入、产物靠重建自证），
  * verify 用「由原始 baseline 重建后的 SHA 是否等于本常量」自证。
  */
-export const PATCHED_SHA256 = '418BAE060E7E074248BBA74D12D97B24336B90468BE8B32C3E3B09F3CBA626D4'
+export const PATCHED_SHA256 = 'BBA08691A2138AC387D26CA7F216AD67299940EEF4226592C63A605A7B6D8C1C'
 /**
  * 补丁特征串：出现即视为已应用（用于幂等与状态判定）。
  *
@@ -66,7 +66,7 @@ export const PATCHED_SHA256 = '418BAE060E7E074248BBA74D12D97B24336B90468BE8B32C3
  * 留着旧标记会让幂等判定永久失真。现取「展开态新会话 pill」处 6 制表符组合 ——
  * 它是本包 5 条编辑里唯一的 6 制表符写法。
  */
-const PATCH_MARKER = '\t\t\t\t\t\tportal: true,\n\t\t\t\t\t\tside: captionTooltipSide,'
+const PATCH_MARKER = 'label:t(`toggle.open`),shortcutKeys:shortcut?.keys,delayMs:500,portal:true,'
 
 // ---------------------------------------------------------------------------
 // 编辑规则。锚点是编译产物里的 JS 片段原文；锚点必须全文件唯一。
@@ -81,93 +81,26 @@ const EDITS = [
   {
     // shell.leading 窗槽：侧边栏全隐时（macOS desktop）的打开侧边栏按钮
     id: 'leading-toggle-portal',
-    anchor: [
-      'label: t("toggle.open"),',
-      '\t\t\t\t\tshortcutKeys: shortcut?.keys,',
-      '\t\t\t\t\tdelayMs: 500,',
-      '\t\t\t\t\tchildren:',
-    ].join('\n'),
-    replacement: [
-      'label: t("toggle.open"),',
-      '\t\t\t\t\tshortcutKeys: shortcut?.keys,',
-      '\t\t\t\t\tdelayMs: 500,',
-      '\t\t\t\t\tportal: true,',
-      '\t\t\t\t\tchildren:',
-    ].join('\n'),
+    anchor: 'label:t(`toggle.open`),shortcutKeys:shortcut?.keys,delayMs:500,children:',
+    replacement: 'label:t(`toggle.open`),shortcutKeys:shortcut?.keys,delayMs:500,portal:true,children:',
   },
   {
     // shell.leading 窗槽：侧边栏全隐时的新建会话按钮
     id: 'leading-newsession-portal',
-    anchor: [
-      'label: t("session.new.label"),',
-      '\t\t\t\t\tshortcutKeys: newShortcut?.keys,',
-      '\t\t\t\t\tdelayMs: 500,',
-      '\t\t\t\t\tchildren: (0, react_jsx_runtime.jsx)("button", {',
-      '\t\t\t\t\t\ttype: "button",',
-      '\t\t\t\t\t\tclassName: HeaderLeadingControls_module_css_default.iconButton,',
-    ].join('\n'),
-    replacement: [
-      'label: t("session.new.label"),',
-      '\t\t\t\t\tshortcutKeys: newShortcut?.keys,',
-      '\t\t\t\t\tdelayMs: 500,',
-      '\t\t\t\t\tportal: true,',
-      '\t\t\t\t\tchildren: (0, react_jsx_runtime.jsx)("button", {',
-      '\t\t\t\t\t\ttype: "button",',
-      '\t\t\t\t\t\tclassName: HeaderLeadingControls_module_css_default.iconButton,',
-    ].join('\n'),
+    anchor: 'label:t(`session.new.label`),shortcutKeys:newShortcut?.keys,delayMs:500,children:',
+    replacement: 'label:t(`session.new.label`),shortcutKeys:newShortcut?.keys,delayMs:500,portal:true,children:',
   },
   {
     // 折叠轨道态的全局面板行（side 默认 right，同样会探入中间列）
     id: 'panel-row-portal',
-    anchor: [
-      'return (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Tooltip, {',
-      '\t\t\t\tlabel,',
-      '\t\t\t\tdelayMs: 500,',
-      '\t\t\t\tdisabled: wide,',
-    ].join('\n'),
-    replacement: [
-      'return (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Tooltip, {',
-      '\t\t\t\tlabel,',
-      '\t\t\t\tdelayMs: 500,',
-      '\t\t\t\tportal: true,',
-      '\t\t\t\tdisabled: wide,',
-    ].join('\n'),
-  },
-  {
-    // 侧边栏开关按钮（「收起/打开侧边栏」）
-    id: 'sidebar-toggle-portal',
-    anchor: [
-      'label: toggleLabel,',
-      '\t\t\t\tshortcutKeys: shortcut?.keys,',
-      '\t\t\t\tdelayMs: 500,',
-      '\t\t\t\tside: captionTooltipSide,',
-    ].join('\n'),
-    replacement: [
-      'label: toggleLabel,',
-      '\t\t\t\tshortcutKeys: shortcut?.keys,',
-      '\t\t\t\tdelayMs: 500,',
-      '\t\t\t\tportal: true,',
-      '\t\t\t\tside: captionTooltipSide,',
-    ].join('\n'),
+    anchor: 'children:[(0,react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Tooltip,{label,delayMs:500,disabled:wide,',
+    replacement: 'children:[(0,react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.Tooltip,{label,delayMs:500,portal:true,disabled:wide,',
   },
   {
     // 展开态「新会话」pill（disabled:wide；折叠态启用）
     id: 'sidebar-newsession-portal',
-    anchor: [
-      'label: t("session.new.label"),',
-      '\t\t\t\t\t\tshortcutKeys: newShortcut?.keys,',
-      '\t\t\t\t\t\tdelayMs: 500,',
-      '\t\t\t\t\t\tside: captionTooltipSide,',
-      '\t\t\t\t\t\tdisabled: wide,',
-    ].join('\n'),
-    replacement: [
-      'label: t("session.new.label"),',
-      '\t\t\t\t\t\tshortcutKeys: newShortcut?.keys,',
-      '\t\t\t\t\t\tdelayMs: 500,',
-      '\t\t\t\t\t\tportal: true,',
-      '\t\t\t\t\t\tside: captionTooltipSide,',
-      '\t\t\t\t\t\tdisabled: wide,',
-    ].join('\n'),
+    anchor: 'label:t(`session.new.label`),shortcutKeys:newShortcut?.keys,delayMs:500,side:captionTooltipSide,disabled:wide,',
+    replacement: 'label:t(`session.new.label`),shortcutKeys:newShortcut?.keys,delayMs:500,portal:true,side:captionTooltipSide,disabled:wide,',
   },
 ]
 

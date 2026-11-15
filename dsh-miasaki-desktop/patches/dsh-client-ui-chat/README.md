@@ -1,5 +1,9 @@
 # DSH 消息气泡「首 token 计时可恢复」运行时补丁（chat 侧）
 
+
+> **2026-11-15 · DSH 0.2.2-rc.3 适配**：client 产物改为 minified ⇒ 两条锚点重写为 `function isTokenDelta(chunk){` 与 `firstTokenTime:state.firstTokenTime??null,`（各唯一命中）；注入代码保持可读格式（JS 合法）；行为自证 8/8。产物 511,042B / `CBF953F1…`。
+> 基线常量已抬到 `0.2.2-rc.3`；逐件处置与验证见 desktop `design/CHANGELOG.md`「2026-11-15」与
+> `_refs/audit-0.2.2/patch-audit.md`（规划类不入库）。
 > 轨迹页那个缺口的**同源第二处**：聊天区的消息气泡同样用 `node.timing.firstTokenTime`
 > 渲染「首 token 用时（TTFT）」，窗口重建后该字段为 null，气泡里这一行就消失。
 > 本补丁让 chat 的 assistant 节点在实时值缺位时，从 `assistant/message` 自带的紧凑 stream

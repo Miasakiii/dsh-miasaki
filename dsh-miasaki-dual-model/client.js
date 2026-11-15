@@ -50,6 +50,11 @@ window.__ModuleLoader__.load({
       '.dsh-dual-model-badge{flex:none;font-size:10px;line-height:14px;padding:1px 6px;border-radius:999px;white-space:nowrap;border:1px solid var(--dsw-alias-border-l3,rgba(127,127,127,.3));color:var(--dsw-alias-label-tertiary,#9ca3af)}',
       '.dsh-dual-model-badge.is-ok{color:var(--dsw-alias-state-success-primary,#16a34a);border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#16a34a) 45%,transparent)}',
       '.dsh-dual-model-block{margin:8px 0 2px}',
+      '.dsh-dual-model-switch{display:flex;gap:6px;margin-top:4px}',
+      '.dsh-dual-model-switch-btn{flex:1;height:28px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2,#d1d5db);border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#6b7280);font:inherit;font-size:12px;cursor:pointer}',
+      '.dsh-dual-model-switch-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}',
+      '.dsh-dual-model-switch-btn.is-active{border-color:var(--dsw-static-deepseek-450,#4d6bfe);color:var(--dsw-alias-label-primary,#111827);background:color-mix(in srgb,var(--dsw-static-deepseek-450,#4d6bfe) 12%,transparent);cursor:default}',
+      '.dsh-dual-model-switch-btn:disabled:not(.is-active){opacity:.55;cursor:default}',
       '.dsh-dual-model-select{width:100%;box-sizing:border-box;height:28px;padding:0 26px 0 8px;appearance:none;cursor:pointer;font:inherit;font-size:12px;color:var(--dsw-alias-label-primary,#111827);background-color:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.1));background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'12\' viewBox=\'0 0 12 12\' fill=\'none\'%3E%3Cpath d=\'M3 4.5L6 7.5L9 4.5\' stroke=\'%2381858C\' stroke-width=\'1.2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;border:1px solid var(--dsw-alias-border-l2,#d1d5db);border-radius:8px}',
       '.dsh-dual-model-select:hover:not(:disabled){border-color:var(--dsw-alias-border-l3,#9ca3af)}',
       '.dsh-dual-model-select:focus-visible{outline:2px solid var(--dsw-static-deepseek-450,#4d6bfe);outline-offset:-1px}',
@@ -109,16 +114,19 @@ window.__ModuleLoader__.load({
       return `${p} ▸ ${a}`
     }
 
-    /** 状态行文案 —— 把"隐式降级"变成显式契约。 */
+    /** 状态行文案 —— 方案 B（会话级手动切换）语义：先切模型，再发图。 */
     function statusLine(state, draftAttachments) {
       if (state === null) return '正在读取状态…'
       if (state.enabled !== true) return '已关闭：图片只由主模型处理'
       const assistName = state.assistName || (state.assist && state.assist.model) || '辅助模型'
       if (state.imageOwner === 'none') return '两个模型都不支持图片输入'
-      if (state.imageOwner === 'assist') {
+      if (state.onAssist === true) {
         return draftAttachments > 0
-          ? `${draftAttachments} 个附件将由「${assistName}」处理`
-          : `附件将交给「${assistName}」处理`
+          ? `本会话使用「${assistName}」：${draftAttachments} 个附件将由它处理`
+          : `本会话使用「${assistName}」：可直接发图`
+      }
+      if (state.imageOwner === 'assist') {
+        return `含图前请先切到「${assistName}」（下方切换）`
       }
       return draftAttachments > 0 ? `${draftAttachments} 个附件由主模型直接处理` : '主模型可直接读图'
     }
@@ -327,6 +335,37 @@ window.__ModuleLoader__.load({
             className: 'dsh-dual-model-hint',
           }, '未发现支持图片的模型 —— 请在「设置 → 模型」中配置带视觉能力的平台。')
           : null,
+      ))
+
+      // ---- 本会话使用（方案 B：手动切换；切到辅助模型后再发图）----
+      const onAssist = state !== null && state.onAssist === true
+      const canSwitch = state !== null && state.canSwitch === true
+      const assistConfigured = state !== null && state.assist && state.assist.model
+      const switchTo = (target) => {
+        setBusy(true)
+        requestJson(`/switch?sessionId=${encodeURIComponent(sessionId)}`, { method: 'POST', body: { sessionId, target } })
+          .then((next) => { setState(next); setError(null) })
+          .catch((cause) => setError(cause.message))
+          .then(() => setBusy(false))
+      }
+      children.push(react.createElement('div', { key: 'switch-block', className: 'dsh-dual-model-block' },
+        react.createElement('span', { key: 'key', className: 'dsh-dual-model-key' }, '本会话使用'),
+        react.createElement('div', { key: 'switch', className: 'dsh-dual-model-switch' },
+          react.createElement('button', {
+            key: 'main',
+            type: 'button',
+            className: onAssist ? 'dsh-dual-model-switch-btn' : 'dsh-dual-model-switch-btn is-active',
+            disabled: disabled || !canSwitch || !onAssist,
+            onClick: () => switchTo('main'),
+          }, '主模型'),
+          react.createElement('button', {
+            key: 'assist',
+            type: 'button',
+            className: onAssist ? 'dsh-dual-model-switch-btn is-active' : 'dsh-dual-model-switch-btn',
+            disabled: disabled || !canSwitch || onAssist || !assistConfigured,
+            onClick: () => switchTo('assist'),
+          }, '辅助模型'),
+        ),
       ))
 
       // ---- 图片归属状态条 ----

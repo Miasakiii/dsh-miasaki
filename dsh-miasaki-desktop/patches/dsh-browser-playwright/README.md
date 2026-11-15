@@ -1,5 +1,9 @@
 # `@yeesy369/dsh-browser-playwright` 0.1.7 兼容运行时补丁（host + client 两半）
 
+
+> **2026-11-15 · DSH 0.2.2-rc.3 适配**：目标为第三方插件 `@yeesy369/dsh-browser-playwright@0.8.1`（未随 DSH 升级变化）⇒ 补丁仍 patched、无需改规则。**该插件依赖本补丁的双世界适配才在 0.2.2 上激活** —— 升级后 profile 重装但补丁尚未重打的中间状态曾报 `settings.register is not a function`、整条不激活；补丁重打后 miasaki 后端启动 **stderr 为空**，正常激活（`typeof settings.register === 'function'` 走老路，否则 `ctx.plugin(...)` + 可选 `settings.configure({auto:false})`）。**本批订正**：早先记的「0.2.2 不兼容」是那个中间状态，不是最终结论；真实浏览器操作仍待实机（矩阵 E61）。
+> 基线常量已抬到 `0.2.2-rc.3`；逐件处置与验证见 desktop `design/CHANGELOG.md`「2026-11-15」与
+> `_refs/audit-0.2.2/patch-audit.md`（规划类不入库）。
 > **2026-10-17：本补丁从 `dsh-miasaki-shared-docs/dsh-platform/patches/` 迁移到
 > `dsh-miasaki-desktop/patches/`**（用户拍板「脱离上游自己适配」并归位到仓库唯一的
 > 「DSH 运行时补丁」住处）。补丁字节、baseline 与 SHA 常量均未变，迁移当天

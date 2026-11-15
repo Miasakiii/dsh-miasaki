@@ -1,5 +1,10 @@
 # 补丁：`@deepseek-ai/dsh-api-session-controller` — 双模型图片准入
 
+> **2026-11-15 · DSH 0.2.2-rc.3 适配**：**零适配** —— 本补丁目标是 **host 侧** `lib/index.js`，
+> 0.2.2 只压缩了 client 产物、host 产物仍保留源码格式（4301 行），锚点
+> `resolveModelInfo(current.provider, current.model)` 仍唯一命中；仅换 baseline + 三常量。
+> 产物 163,671B / `D0396626…`。详见 desktop `design/CHANGELOG.md`「2026-11-15」。
+>
 > **唯一一处「修改 DSH 本体」的改动，属于 `dsh-miasaki-dual-model` 线。**
 > 规则与基线已入库，可重建 / 可校验 / 可回退。
 

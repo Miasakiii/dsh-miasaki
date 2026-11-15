@@ -1,5 +1,9 @@
 # DSH 会话浏览器「侧线会话不占列表」运行时补丁
 
+
+> **2026-11-15 · DSH 0.2.2-rc.3 适配**：JSDoc 锚点被压缩剥除 ⇒ 改用代码级锚点 `function sessionVisible(session,current,archived,archivedFilter){if(session.origin===`subagent`)return false;`；`PATCH_MARKER` 改为不含缩进的 `miasakiSideChatHidden(session.id)`；7 例行为自证通过。产物 206,723B / `27DFC04B…`。
+> 基线常量已抬到 `0.2.2-rc.3`；逐件处置与验证见 desktop `design/CHANGELOG.md`「2026-11-15」与
+> `_refs/audit-0.2.2/patch-audit.md`（规划类不入库）。
 > `@miasaki/dsh-sidebar` 的「辅助对话」用官方 `sessions.fork` 建侧线 —— 它继承主会话
 > 上下文、能继续对话，是一条**真会话**。但官方把「会话列表显示什么」这一投影留在壳里：
 > 插件没有「不进列表」的接口，也写不了会话元数据。于是侧线以普通会话身份出现在左侧

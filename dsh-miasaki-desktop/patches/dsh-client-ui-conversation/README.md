@@ -1,5 +1,9 @@
 # DSH 会话头「窄宽度溢出保护 + 弹层放行」运行时补丁
 
+
+> **2026-11-15 · DSH 0.2.2-rc.3 适配**：官方把 `.wSkVaW_headerActions` 的 `gap:8px` 改为 `gap:10px` ⇒ 锚点与替换文本同步为 10px（并新增 `@container` 8px 覆盖，不影响本编辑语义）。产物 704,373B / `B2CBA150…`。
+> 基线常量已抬到 `0.2.2-rc.3`；逐件处置与验证见 desktop `design/CHANGELOG.md`「2026-11-15」与
+> `_refs/audit-0.2.2/patch-audit.md`（规划类不入库）。
 > 官方会话头（`@deepseek-ai/dsh-client-ui-conversation`）在**宽度不足时会把控件压叠**：
 > 中栏被右侧边栏推窄后，「对话 / 会话布」切换器被右侧图标按钮盖住、会话标题消失。
 > 本补丁把 `headerActions` 从「不收缩」改为「可收缩 + 横向可滚」，让溢出退化为滚动而不是压叠。

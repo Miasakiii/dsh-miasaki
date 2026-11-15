@@ -1,5 +1,24 @@
 # DSH 设置页「模型能力增强」运行时补丁
 
+> ## ⛔ 2026-11-15 起本补丁**已退役**（DSH 0.2.2-rc.3 升级）
+>
+> 官方在 0.2.2 重写了模型设置页，本补丁依赖的状态模型不再存在：
+> `editing` 从 `Map<index>` 改为**单目标**（`useState(void 0)` + `setEditing(open ? void 0 : target)`）、
+> `reindexOnRemove` 被删除、locale 字典从 2 种扩到 **8+ 种**、`textOf` 被 bundle 器改名 `textOf$1`。
+> 「逐模型测试连通性」的整套 index 口径状态失效；重新实现（含新版 UI 集成与 8 语言词条）属独立任务。
+> 按「宁可退役、不半改」原则先退役 —— 半改曾导致设置页整页白屏（见下方 v2.1 事故记录）。
+>
+> - `patch.mjs` 导出 `RETIRED = true` / `RETIRED_REASON`，`patch-live-audit` **自动跳过**本件；
+> - `verify-all` 的「模型设置补丁可重建」自证项已下线（desktop 项数 45 → 44）；
+> - 真机冒烟脚本 `smoke-model-page.mjs` 保留（语法闸门仍在跑），重设计时复用；
+> - 设置页现在显示**官方原样**；`baseline/client.original.js` 已更新为 0.2.2-rc.3 官方产物，
+>   作为未来重设计的起点。
+>
+> 退役决定与证据：desktop `design/CHANGELOG.md`「2026-11-15」、`_refs/audit-0.2.2/patch-audit.md`。
+>
+> 下方为退役前的完整历史记录（保留备查）。
+---
+>
 > 给 DSH 官方设置页（`@deepseek-ai/dsh-client-ui-settings-models`）增量加入
 > **模型级「思考强度」下拉**与**逐模型「测试连通性」按钮**。
 > 2026-09-07 首次落地，2026-09-08 补丁规则与基线文件入版本控制（此前只存在于 `vendor/`，不入库）。

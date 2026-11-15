@@ -41,10 +41,22 @@ const ORIGINAL_FILE = join(BASELINE, 'client.original.js')
 const PATCHED_FILE = join(BASELINE, 'client.patched.js')
 
 export const TARGET_PACKAGE = '@deepseek-ai/dsh-client-ui-settings-models'
+/**
+ * 2026-11-15 退役（DSH 0.2.2-rc.3 升级）。
+ *
+ * 官方在 0.2.2 重写了模型设置页：`editing` 状态从 `Map<index>` 改为单目标
+ * （`useState(void 0)` + `setEditing(open ? void 0 : target)`）、`reindexOnRemove` 被删除、
+ * locale 字典从 2 种扩到 8+ 种、`textOf` 被 bundle 器改名 `textOf$1`。
+ * 本补丁的「逐模型测试连通性」整套 index 口径状态随之失效；完整重设计（含新 UI 集成
+ * 与 8 语言词条）属独立任务。按「宁可退役、不半改」原则（半改曾导致设置页白屏，
+ * 见 README v4.1 事故记录），本次先退役 —— 设置页恢复官方原样，功能后续单独适配。
+ */
+export const RETIRED = true
+export const RETIRED_REASON = '0.2.2-rc.3 官方重写模型设置页（editing Map→单目标、reindexOnRemove 删除、locale 8+ 种），补丁的 index 口径状态失效，待独立重设计'
 /** DSH 版本基线：锚点文本与两份 baseline 都取自这个版本。 */
-export const BASELINE_DSH_VERSION = '0.2.1-rc.2'
+export const BASELINE_DSH_VERSION = '0.2.2-rc.3'
 /** 官方原版 client.js 的 SHA-256（与安装目录的 client.js.dsh-bak 逐字节一致）。 */
-export const ORIGINAL_SHA256 = '190498E15358BCD3FE6810FE6368023A20B0403E3EA493BC979ECA9BDB593B28'
+export const ORIGINAL_SHA256 = '74B45C32A08A6AA367BE684BF89212E0A3B7A2C3DE1CC95CCBFE82045533AE31'
 /**
  * 应用本补丁后的 SHA-256（v2 连通性探测 + locale 尾逗号修复，2026-09-19 起的状态）。
  *

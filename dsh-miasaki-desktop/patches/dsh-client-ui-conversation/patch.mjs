@@ -40,9 +40,9 @@ const ORIGINAL_FILE = join(BASELINE, 'client.original.js')
 
 export const TARGET_PACKAGE = '@deepseek-ai/dsh-client-ui-conversation'
 /** DSH 版本基线：锚点文本与原始 baseline 都取自这个版本。 */
-export const BASELINE_DSH_VERSION = '0.2.1-rc.5'
+export const BASELINE_DSH_VERSION = '0.2.2-rc.3'
 /** 官方原版 client.js 的 SHA-256（与安装目录的 client.js.dsh-bak 逐字节一致）。 */
-export const ORIGINAL_SHA256 = 'CFBD9FD95B0509F7C93A22A62A67EBC10481C8EDA611704EA50C2E195B9A5A69'
+export const ORIGINAL_SHA256 = '3D166EAB312749BF8C528DD7D26D95340DF75A27FEC668B3510E4558FE9B343B'
 /**
  * 应用本补丁后的 SHA-256。
  *
@@ -50,7 +50,7 @@ export const ORIGINAL_SHA256 = 'CFBD9FD95B0509F7C93A22A62A67EBC10481C8EDA611704E
  * 改存产物 SHA —— `verify` 用「由原始 baseline 重建后的 SHA 是否等于本常量」自证，
  * 与逐字节比对等价（SHA 相等即逐字节相等），锚点失配时仍会响亮报错。
  */
-export const PATCHED_SHA256 = '50FADA81CDE6FBB1371BAFB22938C56B7A3E6FB2B123AA02D8DEB489DA0BFFC9'
+export const PATCHED_SHA256 = 'B2CBA1501CE3F2085ED71F31AF77881BB782AAC51DF05F9B9DDCAE562E761124'
 /** 补丁特征串：出现即视为已应用（用于幂等与状态判定）。 */
 const PATCH_MARKER = '.wSkVaW_headerActions:has([aria-expanded=true]){overflow:visible}'
 
@@ -77,8 +77,8 @@ const EDITS = [
   {
     id: 'header-actions-scrollable-and-popover-escape',
     mode: 'replaceSubstring',
-    anchor: '.wSkVaW_headerActions{flex:none;align-items:center;gap:8px;display:flex}',
-    replacement: '.wSkVaW_headerActions{flex:0 1 auto;min-width:0;align-items:center;gap:8px;display:flex;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.wSkVaW_headerActions::-webkit-scrollbar{display:none}.wSkVaW_headerActions:has([aria-expanded=true]){overflow:visible}',
+    anchor: '.wSkVaW_headerActions{flex:none;align-items:center;gap:10px;display:flex}',
+    replacement: '.wSkVaW_headerActions{flex:0 1 auto;min-width:0;align-items:center;gap:10px;display:flex;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.wSkVaW_headerActions::-webkit-scrollbar{display:none}.wSkVaW_headerActions:has([aria-expanded=true]){overflow:visible}',
   },
 ]
 

@@ -1,15 +1,26 @@
 ## DSH 插件：模型连通性探测（`plugins/dsh-model-probe/`）
 
-DSH web profile bundle，**host only**（无 client 半侧）。为设置页「测试连通性」按钮提供
-**真实可用性探测**：发一次真实的最小模型请求，而不是问网关要模型目录。
+DSH web profile bundle，**host + client 半**。为「测试连通性」提供**真实可用性探测**：
+发一次真实的最小模型请求，而不是问网关要模型目录。
+
+> **2026-11-15（DSH 0.2.2 适配）：新增 client 半 —— 官方「模型」页底部的「连通性测试」区域。**
+> 官方 0.2.2 重写了模型设置页，原先改官方页的运行时补丁（`patches/dsh-client-ui-settings-models/`）
+> 因此退役。功能改为注册官方预留的 **`settings.models.footer` 扩展区**（provider 行与「添加」控件
+> 之后；官方标注 `replaceRisk: none`、无 registrant 时整块不渲染）：
+> 列出本机 provider × model（新 host 路由 `GET /model-probe-api/models`，数据源是官方 `llm`
+> 服务的 `listProviders()` × `listModels()`），每行可单独「测试」或「全部测试」，
+> 结果按六分类展示。**不改官方文件 ⇒ 免疫后续 DSH 升级**；也不单开设置栏（首次实现曾用
+> `settings.section`，用户点名「为什么单列一个设置页」后改为 footer 扩展区）。
+> 启用方式同其它 client bundle（`dsh.client` manifest）；控件用官方 primitives（Button），
+> 排版照官方设置页规格，样式走 `.mp-*` 前缀。
 
 | 项 | 值 |
 |---|---|
 | 服务 id | `model-probe` |
 | 包名 | `dsh-model-probe` |
-| 平台 | host only（无 client bundle、不注册 slot） |
+| 平台 | host + client（client 半注册 `settings.models.footer`「连通性测试」） |
 | 注入服务 | `settings`、`webServer`（`credentials` / `llm` 经 `ctx.get` 可选获取） |
-| 单测 | `node test/probe.test.js`（45 例：判定表 / `sameOrigin` 凭据边界 / 围栏与路由准入，假 fetch 不出网）+ `node test/settings-read.test.js`（12 例：双轨 helper 契约 + probeModel 存储档案解析接线） |
+| 单测 | `node test/probe.test.js`（45 例：判定表 / `sameOrigin` 凭据边界 / 围栏与路由准入，假 fetch 不出网）+ `node test/settings-read.test.js`（12 例：双轨 helper 契约 + probeModel 存储档案解析接线）+ `node test/models.test.js`（6 例：`listProbeModels` 枚举映射 / `image` 三态 / 无服务与缺 `listModels` 降级 / provider 逐条隔离 / 空 id 过滤） |
 
 ### 为什么需要它
 

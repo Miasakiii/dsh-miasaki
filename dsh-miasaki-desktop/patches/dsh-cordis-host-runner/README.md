@@ -1,5 +1,9 @@
 # dsh-cordis-host-runner 补丁 — `cordis_inspect_query`(client) 永久挂起修复
 
+
+> **2026-11-15 · DSH 0.2.2-rc.3 适配**：保持退役（0.2.2 上锚点仍不命中）。
+> 基线常量已抬到 `0.2.2-rc.3`；逐件处置与验证见 desktop `design/CHANGELOG.md`「2026-11-15」与
+> `_refs/audit-0.2.2/patch-audit.md`（规划类不入库）。
 > ## ⚠️ 本补丁已于 2026-09-29 退役（意图被官方上游吸收），不再应用
 >
 > **退役原因**：官方 `@deepseek-ai/dsh@0.2.0-rc.2` **自行实现了本补丁的全部四条编辑意图**，

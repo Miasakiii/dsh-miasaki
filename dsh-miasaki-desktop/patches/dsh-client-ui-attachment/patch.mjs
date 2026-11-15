@@ -50,11 +50,11 @@ const PATCHED_FILE = join(BASELINE, 'client.patched.js')
 
 export const TARGET_PACKAGE = '@deepseek-ai/dsh-client-ui-attachment'
 /** DSH 版本基线：CSS 锚点与两份 baseline 都取自这个版本。 */
-export const BASELINE_DSH_VERSION = '0.2.1-rc.2'
+export const BASELINE_DSH_VERSION = '0.2.2-rc.3'
 /** 官方原版 client.js 的 SHA-256。 */
-export const ORIGINAL_SHA256 = 'CDB497656ED0E66F011125DF22791F6F579C85710D2D915020DDCFE6C0F58072'
+export const ORIGINAL_SHA256 = '46F607DA98754A7284B4CB6ED5A0EF47A2B412976392A5D8701EFCC551D3E06A'
 /** 应用本补丁后的 SHA-256。 */
-export const PATCHED_SHA256 = '446D73B6895A7059228965E9D4CDE066FB400174A7BCF1DA5A404CCDE2A9C1DA'
+export const PATCHED_SHA256 = '7FAF8931BF55C342F5D668DD67F1E8F1ABE2B4DC3261401F73E82B7FEBED04F0'
 /** 补丁特征串：出现即视为已应用（幂等与状态判定）。 */
 const PATCH_MARKER = '.R_Yw7q_frame[data-variant=tile] img{object-fit:contain'
 

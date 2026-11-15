@@ -1,8 +1,8 @@
 {
   "name": "dsh-model-probe",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "type": "module",
-  "description": "模型连通性真实探测：为设置页「测试连通性」提供两段式可用性探测（零消耗握手 + 1-token 生成确认），host 侧同源 JSON 路由。",
+  "description": "模型连通性真实探测（两段式：零消耗握手 + 1-token 生成确认）+ 官方「模型」页底部的「连通性测试」扩展区（settings.models.footer），host 侧同源 JSON 路由。",
   "license": "MIT",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
@@ -14,14 +14,16 @@
     "./probe": {
       "default": "./lib/probe.js"
     },
+    "./client": "./client.js",
     "./package.json": "./package.json"
   },
   "files": [
     "lib",
+    "client.js",
     "cordis.patch.yml"
   ],
   "scripts": {
-    "test": "node test/probe.test.js && node test/settings-read.test.js"
+    "test": "node test/probe.test.js && node test/settings-read.test.js && node test/models.test.js"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.2",
@@ -31,6 +33,10 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": false
     }
   }
 }

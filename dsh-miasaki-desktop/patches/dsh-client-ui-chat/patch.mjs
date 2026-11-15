@@ -50,9 +50,9 @@ const ORIGINAL_FILE = join(BASELINE, 'client.original.js')
 
 export const TARGET_PACKAGE = '@deepseek-ai/dsh-client-ui-chat'
 /** DSH 版本基线：锚点文本与原始 baseline 都取自这个版本。 */
-export const BASELINE_DSH_VERSION = '0.2.1-rc.5'
+export const BASELINE_DSH_VERSION = '0.2.2-rc.3'
 /** 官方原版 client.js 的 SHA-256（安装目录中该文件尚无 .dsh-bak，即从未被改过）。 */
-export const ORIGINAL_SHA256 = '181F766F2FE12AD27EED4F1C0CD4609E8D2211D397890355EB476B6A9EE311C2'
+export const ORIGINAL_SHA256 = 'EEF53E82B8CD584D2F0E543A4A93395F9D90DF3BBA1218891BD99D07D788DE5C'
 /**
  * 应用本补丁后的 SHA-256。
  *
@@ -60,7 +60,7 @@ export const ORIGINAL_SHA256 = '181F766F2FE12AD27EED4F1C0CD4609E8D2211D397890355
  * 改存产物 SHA —— `verify` 用「由原始 baseline 重建后的 SHA 是否等于本常量」自证，
  * 与逐字节比对等价（SHA 相等即逐字节相等），锚点失配时仍会响亮报错。
  */
-export const PATCHED_SHA256 = '23EB6FB03A4BD981A4F2B693346222773FABBA524F1650BCF1BADCAEA7C0E309'
+export const PATCHED_SHA256 = 'CBF953F1D5F893BA4056C90F09220F4F67951EDF0A760D453E8DD28CCCFF8865'
 /** 补丁特征串：出现即视为已应用（用于幂等与状态判定）。 */
 const PATCH_MARKER = 'dshPatchedFirstTokenTime'
 
@@ -128,14 +128,14 @@ const EDITS = [
 	{
 		id: 'inject-first-token-restore',
 		mode: 'replaceSubstring',
-		anchor: 'function isTokenDelta(chunk) {',
-		replacement: `${HELPER_SOURCE}\n\t\tfunction isTokenDelta(chunk) {`,
+		anchor: 'function isTokenDelta(chunk){',
+		replacement: `${HELPER_SOURCE}\nfunction isTokenDelta(chunk){`,
 	},
 	{
 		id: 'timing-first-token-fallback',
 		mode: 'replaceSubstring',
-		anchor: 'firstTokenTime: state.firstTokenTime ?? null,',
-		replacement: 'firstTokenTime: state.firstTokenTime ?? dshPatchedFirstTokenTime(event.data.stream) ?? null,',
+		anchor: 'firstTokenTime:state.firstTokenTime??null,',
+		replacement: 'firstTokenTime:state.firstTokenTime??dshPatchedFirstTokenTime(event.data.stream)??null,',
 	},
 ]
 

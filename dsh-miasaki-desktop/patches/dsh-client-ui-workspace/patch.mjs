@@ -50,16 +50,16 @@ const ORIGINAL_FILE = join(BASELINE, 'client.original.js')
 
 export const TARGET_PACKAGE = '@deepseek-ai/dsh-client-ui-workspace'
 /** DSH 版本基线：锚点文本与原始 baseline 都取自这个版本。 */
-export const BASELINE_DSH_VERSION = '0.2.1-rc.3'
+export const BASELINE_DSH_VERSION = '0.2.2-rc.3'
 /** 官方原版 client.js 的 SHA-256（与安装目录的 client.js.dsh-bak 逐字节一致）。 */
-export const ORIGINAL_SHA256 = '9C2C17A66A5C20DE00AC2852CB76DEBB5237439E97F877403BCAA2A471086544'
+export const ORIGINAL_SHA256 = '3FF4116DC91B7DC5CC57E7672E0D7935F992B339BE3444A7A72992DF218765BA'
 /** 应用本补丁后的 SHA-256（产物不落盘，用 SHA 自证：重建 == 逐字节相等）。 */
-export const PATCHED_SHA256 = '8AF41ABE55CC386934F37255E1C7692AD0C90FC426C1D943CFC62E27088751BF'
+export const PATCHED_SHA256 = '27DFC04B5E40F06992A5D76CED76C43D0DA61736724265F3B2BF1D767C422B0C'
 /**
  * 补丁特征串：出现即视为已应用（用于幂等与状态判定）。
  * 取自己插入的那一行判定 —— 它在本包产物里唯一。
  */
-const PATCH_MARKER = '\t\t\tif (miasakiSideChatHidden(session.id)) return false;'
+const PATCH_MARKER = 'miasakiSideChatHidden(session.id)'
 
 // ---------------------------------------------------------------------------
 // 编辑规则。锚点是编译产物里的 JS 片段原文（含原有 tab 缩进）；锚点必须全文件唯一。
@@ -70,21 +70,8 @@ const PATCH_MARKER = '\t\t\tif (miasakiSideChatHidden(session.id)) return false;
 const EDITS = [
   {
     id: 'sidechat-hidden-visibility-gate',
-    anchor: [
-      '\t\t* Ordinary sessions are visible; among blank sessions, only the current one',
-      '\t\t* is visible. Subagent children use their parent header catalog; archived',
-      '\t\t* sessions follow the archived filter, while their accounting slots remain',
-      '\t\t* either way so unarchiving restores position.',
-      '\t\t*/',
-      '\t\tfunction sessionVisible(session, current, archived, archivedFilter) {',
-      '\t\t\tif (session.origin === "subagent") return false;',
-    ].join('\n'),
+    anchor: 'function sessionVisible(session,current,archived,archivedFilter){if(session.origin===`subagent`)return false;',
     replacement: [
-      '\t\t* Ordinary sessions are visible; among blank sessions, only the current one',
-      '\t\t* is visible. Subagent children use their parent header catalog; archived',
-      '\t\t* sessions follow the archived filter, while their accounting slots remain',
-      '\t\t* either way so unarchiving restores position.',
-      '\t\t*/',
       '\t\t/**',
       '\t\t* miasaki 侧线（@miasaki/dsh-sidebar「辅助对话」）的列表隐藏声明。',
       '\t\t*',
@@ -120,9 +107,7 @@ const EDITS = [
       '\t\t\t}',
       '\t\t\treturn miasakiSideChatHiddenSet.has(sessionId);',
       '\t\t}',
-      '\t\tfunction sessionVisible(session, current, archived, archivedFilter) {',
-      '\t\t\tif (session.origin === "subagent") return false;',
-      '\t\t\tif (miasakiSideChatHidden(session.id)) return false;',
+      'function sessionVisible(session,current,archived,archivedFilter){if(session.origin===`subagent`)return false;if(miasakiSideChatHidden(session.id))return false;',
     ].join('\n'),
   },
 ]

@@ -1,5 +1,9 @@
 # DSH 官方品牌徽标 → 部署品牌名运行时补丁
 
+
+> **2026-11-15 · DSH 0.2.2-rc.3 适配**：`//#region` 注释被压缩剥除、官方 `OfficialBrandName` 实现改为 `BrandWordmark` ⇒ 锚点改为 `function OfficialBrandMark({size}){`（注入组件）与完整 `OfficialBrandName(){…BrandWordmark,{includeMark:false})}`（改渲染）；`PATCH_MARKER` 改为 `DshMiasakiBrandName`。产物 12,780B / `66E6D316…`。
+> 基线常量已抬到 `0.2.2-rc.3`；逐件处置与验证见 desktop `design/CHANGELOG.md`「2026-11-15」与
+> `_refs/audit-0.2.2/patch-audit.md`（规划类不入库）。
 > 侧边栏品牌行的 `sidebar.brand.name` slot 由官方插件
 > `@deepseek-ai/dsh-client-ui-brand-official` 填充：渲染
 > `BrandWordmark{ includeMark: false }`（primitives 包的唯一实现，

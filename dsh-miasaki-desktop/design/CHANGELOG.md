@@ -2,6 +2,106 @@
 
 > 按时间倒序。历史排查细节与决策见 `ARCHITECTURE.md`;待办见 `TODO.md`。
 
+## 2026-11-15（第二段）· 模型连通性测试区（官方模型页 footer）+ dual-model 会话级切换
+
+**触发**：用户「第二段」→ 拍板「B + 独立插件」（dual-model 走会话级手动切换；settings-models 功能以插件形式恢复）。
+规划与设计见 `_refs/internal-plans/dsh-0.2.2-rc3-phase2-plan-2026-11-15.md`（规划类不入库）。
+
+> **2026-11-15 晚订正**：首次实现把测试区做成了**独立 `settings.section` 页**，用户点名
+> 「模型连通性为什么单列一个设置页了」。复核发现官方 0.2.2 的模型页本就预留
+> `settings.models.footer` 扩展区（provider 行与「添加」控件之后、`replaceRisk: none`、
+> 无 registrant 时整块不渲染）⇒ 已改为注册该 footer 槽，**不再多一栏**——仍在「设置 → 模型」页内，
+> 且同样不触碰官方文件。不使用 `settings.models.provider-card`（逐卡片槽，occupant 出错会破坏卡片渲染，
+> 本仓 free-model 线有整树白屏前车之鉴；且会 dispatch 到「添加草稿卡」，语义不对应）。
+
+**① dsh-model-probe 新增 client 半：「模型」页底部「连通性测试」区域**
+- 退役的 `settings-models` 补丁功能（逐模型连通性测试）以**不改官方文件**的形式回归：
+  - host 新增 `GET /model-probe-api/models`（`listProbeModels`：官方 `llm` 的 `listProviders()` ×
+    `listModels()` 枚举，`image` 只从 `inputModalities` 推导、缺省不猜 false；逐 provider 隔离失败）；
+  - client 新增 `client.js`：注册 **`settings.models.footer`**（`id=model-connectivity`、order 100；
+    首次实现误用 `settings.section`，当日订正），列出 provider × model + 看图徽标 +
+    逐行「测试」/「全部测试」+ 六分类结果；区域标题「连通性测试」；
+    控件用官方 `Button`，排版照官方设置页规格（组标题 16/24/500、行 0.5px 分隔线 + 16px 行距、
+    说明 12/18），样式 `.mp-*` 前缀 + 只走 `--dsw-*` 令牌；加载/失败重试/空态三态显式区分；
+  - `package.json`：`exports["./client"]`、`files` 加 `client.js`、`dsh.client = { platform: web, immediately: false }`；
+    版本 `0.2.1 → 0.2.2`。
+- **实机验证**：miasaki profile 启动、页面 HTTP 200、**93 client entries**（92 + 本插件）、
+  `/model-probe-api/models` 返回 **58 个模型**（带会话 cookie，401 是预期的鉴权）、
+  探测两条路径分类正确（`wxxcx` → `unauthorized`；`deepseek-official` → `no-endpoint`）。
+- 单测新增 `test/models.test.js` **6 例**（无服务/枚举映射/image 三态/provider 隔离/空 id/缺 listModels）；
+  `verify-all` desktop 项 +2（`client.js` 语法 + 模型清单枚举）。
+
+**② dual-model 方案 B：自动按图路由退役，改为会话级手动切换**
+- 根因：0.2.2 的 `agent/request` 硬校验 provider/model 必须等于本步 selection ⇒ 旧实现会抛错。
+- host：删 `pre-step`/`request` 监听与 `imageContext`；`dualModelVisionRoute.for()` 改为
+  「当前模型 = 辅助模型才接管准入」；新增 `POST /dual-model/api/switch`（调官方 `agent.model.select`）；
+  `/state` 增加 `current`/`onAssist`/`canSwitch`。
+- client：面板新增「本会话使用：主/辅」切换行；状态文案改为「先切后发」。
+- 单测 **60 例全过**（routing 纯函数与测试保留）。
+- 详见 `dsh-miasaki-dual-model/design/CHANGELOG.md` 2026-11-15 条。
+
+**未做/下批**：`computer-use` 的实机桌面操作验证（插件为自包含 vendored CUA，预计零改）、
+`browser-playwright` 的**实机浏览器操作验证**（启动已验证零 warning，见第三段规划
+`_refs/internal-plans/dsh-0.2.2-rc3-phase3-plan-2026-11-15.md`）；实机 UI 走查归用户（矩阵 E59/E60）。
+
+**第三段收尾（同日晚）**：用户拍板 **B1 —— `fs-observation-policy` 保持 DSH 0.2.2 官方默认**
+（写前不再要求先读、外部修改防护关闭、沙箱与 Review 不变；也**不启用** `apply_patch`）。
+若将来遇到「agent 覆盖外部修改」，profile 补丁加一行 `- id: fs-observation-policy` + `disabled: false`
+即可回退（B2）。同批完成「browser-playwright 不兼容」结论订正（实为补丁重打前中间状态，已解决）
+与 themes 的 `data-sidebar-right-float-host` 注释更新（属性已无、仅概念保留；
+`data-dockkit-strip-chrome` 仍有效、选择器不改）。
+
+## 2026-11-15 · DSH 本体升级 0.2.2-rc.3：大版本跨越（5 个发布）、6 件补丁改写锚点 + 1 件退役 + profile/preset 迁移
+
+**触发**：用户「查看官方仓库，准备适配更新DSH本体」，调研后确认执行第一段（内核 + profile + 补丁 + preset + 回归；九线代码适配留第二段）。
+规划与三路审计见 `_refs/internal-plans/dsh-0.2.2-rc3-upgrade-plan-2026-11-15.md`、`_refs/audit-0.2.2/{patch,plugin,shell-profile}-audit.md`（规划类不入库）。
+
+**官方动向**：官方最新 `dsh-v0.2.2-rc.3`（2026-11-13，npm `next`；`latest` 仍是 rc.1）。**本次跨越 alpha.2 → alpha.3 → rc.1 → rc.2 → rc.3 五个发布**，与上次 rc.3→rc.5（13 commits）完全不是一个量级。官方桌面端（`F:\sud\dsh-desk`）已是 rc.3，作行为对照。
+
+**升级**：`npm i -g @deepseek-ai/dsh@0.2.2-rc.3`（官方 registry 卡住 34 分钟后终止，改用 `--registry https://registry.npmmirror.com` 5 分钟完成，changed 672 packages；**registry 未改全局配置**）→ `dsh --version` = 0.2.2-rc.3。安装后 337 包（+dsh = 338），9 个补丁目标文件与官方包逐字节一致、无 `.dsh-bak` 残留。
+
+**变更规模（实测）**：305 → 338 包（移除 8 / 新增 41）；cordis 4.0.5→4.1.0、loader/include 1.1.0。**★ client bundle 全部改为 minified 产物**（chat 13,374 行→19、conversation 20,276→26、settings-models 4,526→18、sidebar 663→2、brand-official 47→2、workspace 5,355→4、trajectory 8,246→26、attachment 928→2），新增 `client.js.map`（含源码）；host 侧 `lib/index.js` 未 minify（dual-model 补丁因此零适配）。
+
+**补丁（12 目标 → 11 目标 / 10 件在册全 patched + 1 件退役）**：
+
+- **零适配（2 件）**：attachment（CSS 锚点在 0.2.2 原样存在）、dual-model 的 `dsh-api-session-controller`（host 产物未压缩，锚点唯一命中）—— 仅换 baseline + 三常量。
+- **改写锚点为 minified 形式（6 件）**：
+  - chat / trajectory：原锚点 → `function isTokenDelta(chunk){` / `firstTokenTime:state.firstTokenTime??null,`；行为自证 8/8 通过；产物 chat 511,042B / `CBF953F1…`、trajectory 372,443B / `375C5137…`。
+  - workspace：JSDoc 锚点消失 → `function sessionVisible(session,current,archived,archivedFilter){if(session.origin===\`subagent\`)return false;`；7 例行为自证通过；产物 206,723B / `27DFC04B…`。
+  - brand-official：`#region` 注释消失 + 官方实现改为 `BrandWordmark` → 锚点改用 `function OfficialBrandMark({size}){` 与 `OfficialBrandName(){…BrandWordmark,{includeMark:false})}`；产物 12,780B / `66E6D316…`。
+  - conversation：官方把 `.wSkVaW_headerActions` 的 `gap:8px` 改为 `gap:10px` → 锚点/替换同步为 10px；产物 704,373B / `B2CBA150…`。
+  - sidebar：5 条 → **4 条**（官方已自带 `portal:drawer`，`sidebar-toggle-portal` 退役）；4 条锚点压缩化；产物 41,935B / `BBA08691…`。
+- **退役（1 件）**：settings-models —— 官方 0.2.2 重写该页（`editing` 从 `Map<index>` 改单目标、`reindexOnRemove` 删除、locale 扩到 8+ 种、`textOf` 改名 `textOf$1`），「逐模型测试连通性」的 index 口径状态失效；按「宁可退役、不半改」（半改曾致设置页白屏）先退役，设置页恢复官方原样；`patch.mjs` 加 `RETIRED`/`RETIRED_REASON`，`verify-all` 对应自证项下线。
+- `patch-live-audit`：**11 目标 / 10 件在册全 patched（0 未生效 / 0 未安装）**，另有 2 件已退役（settings-models、cordis-host-runner）。
+- 全部补丁的 `BASELINE_DSH_VERSION` 统一抬到 `0.2.2-rc.3`（含此前登记落后于 live 的几件）。
+
+**profile 迁移**：
+- `miasaki` / `web`：删除 `@deepseek-ai/dsh-experimental-agent-team-profile`（0.2.2 已移除；team 能力内置于 `dsh-base` 与 `dsh-web-app` 的组合）；`tool-worktree` → `@deepseek-ai/dsh-experimental-forge-bundle`（官方 `archive-worktrees` 指南；两者同装会插重复 id）。
+- `miasaki`：`@deepseek-ai/dsh-subagent-claude-code` `0.2.1-rc.5 → 0.2.2-rc.3`（精确 peer）；`compatibility.json` 把 `@yeesy369/dsh-tool-browser@0.7.0` 的 exact-version exemption 重授到 `0.2.2-rc.3`（两 profile）。
+- 两 profile 均删 `node_modules` 后 `pnpm install` 重装（miasaki +115 包 / 2.7s，9 条 miasaki 线均为 Junction；web +若干 / 1.7s）。
+
+**preset 模板修复（desktop preset-sources + 三个用户 preset：inverse/kurumi/whale）**：
+- `@deepseek-ai/dsh-workflow-worker-thread`（包已移除）→ `@deepseek-ai/dsh-workflow-ptc`；
+- 删除 `@deepseek-ai/dsh-tool-subagent-control/list-agents` 子路径行（0.2.2 移除该导出；list_agents 改由 `modelDiscovery` 从主入口注册）；
+- `modelSelectionSettings: true` → `modelSelection: true` + `modelDiscovery: true`（键改名，不迁移会静默失效）；
+- `tool-subagent-control` 补 `config: interrupt: false`（与官方 standard preset 一致）。
+- 全部改回 LF（首次写入引入 CRLF 被 `repo/style` 闸门打红，已修复）。
+
+**验证**：
+- 全量 `node scripts/verify-all.mjs`：**201 项 / 十类全 PASS**（desktop 44/44，因 settings-models 退役项下线 45→44；其余九类同口径）。升级前基线 202 项（同环境实测）。
+- web profile（CLI）：`dsh web:` 8s 就绪、页面 HTTP 200、boot payload `release=0.2.2-rc.3 commit=6b729fe`、**86 个 client entry**（rc.5 时 81）、七条 miasaki 线在 entries。
+- miasaki profile（CLI）：8s 就绪、HTTP 200、**92 个 client entry**（rc.5 时 86）、九线 client 半 + 桌宠 + session-log-move + our-free-model 全部 LOADED；stderr 仅 2 条 warning。
+- miasaki 桌面端（系统目录 `C:\ProgramData\MiasakiApp\Miasaki.exe`）：启动成功、3080 监听、**窗口 `Miasaki · DSH` + 桌宠窗口**、后端命令行 `node … bin.js --profile miasaki --no-open`。
+- ~~已知不兼容（第三方，非本仓）~~ → **2026-11-15 订正：已解决**。第一段验证时曾观测到
+  `@yeesy369/dsh-browser-playwright@0.8.1` 的 `settings.register is not a function`，但那是
+  **profile 重装后、补丁重打前**的中间状态：本仓 `patches/dsh-browser-playwright/` 本就带
+  「0.1.7+ 双世界」处理（`typeof settings.register === 'function'` 才走老路，否则
+  `ctx.plugin(...)` + 可选 `settings.configure({auto:false})`）。补丁重打后，第二段启动
+  miasaki 后端 **stderr 完全为空**（连「N entries did not activate」都没有）⇒
+  browser-playwright 与 tool-browser 均正常激活。**剩余动作**：一次真实浏览器操作验证（归 E60）。
+
+**待用户（实机 UI 走查，归 E58）**：设置页（含已退役的模型设置页恢复官方原样）、侧边栏 Tooltip portal 行为（4 处）、消息气泡/轨迹页首 token 计时恢复、品牌字标 MIASAKI、会话头窄宽溢出、工作区列表侧线隐藏、dual-model 图片路由、终端/用量/画布/SSH 各页面。
+
 ## 2026-11-01 · DSH 本体升级 0.2.1-rc.5：九件补丁重打（6 零适配 + 3 重建基线）+ 第三方插件适配
 
 **触发**：用户「看看你的官方仓库，准备升级miasaki桌面端」。先做官方动向调研与两路并行审计

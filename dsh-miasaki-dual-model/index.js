@@ -6,23 +6,23 @@
 //   1. 提供可选服务 `dualModelVisionRoute` —— DSH 本体补丁（patches/dsh-api-session-controller/）
 //      通过它把「带图消息的准入判定」委托给本插件。未装插件时该服务不存在，
 //      本体走原生分支，**零退化**。
-//   2. 在 agent 的 `agent/pre-step` 记录"这一步是否处于图片上下文"，
-//      并在 `agent/request` 据此把该步路由到辅助模型。
-//   3. 为右下角控件提供 `/dual-model/api/*` JSON 路由（能力目录 + 配置读写）。
+//   2. 会话级手动切换（2026-11-15 方案 B）：`/dual-model/api/switch` 调官方
+//      `agent.model.select()` 把本会话切到辅助模型或切回主模型。
+//      **不再**监听 `agent/request` 改路由 —— DSH 0.2.2 对该事件的返回值有硬校验
+//      （provider/model 必须与步骤固定的 selection 一致，否则抛错）。
+//   3. 为右下角控件提供 `/dual-model/api/*` JSON 路由（能力目录 + 配置读写 + 切换）。
 //
-// 为什么路由判据来自 `agent/pre-step` 而不是 `agent/request`：
-//   官方 `prepareRequest` 的契约是 "Resolve request config ... **before admitting
-//   model-visible input**"，即 `agent/request` 触发时本步新消息尚未进入 Session，
-//   那里读不到图。`agent/pre-step` 的 payload 带本步消息，历史则由
-//   `session.deriveMessages()`（官方组装请求用的同一个调用）补齐。
+// 为什么放弃「自动按图路由」（0.2.1 时代的实现）：
+//   0.2.2 的步骤模型在 `prepareStep` 开头就固定（`model.current()`），在 `agent/pre-step`
+//   里 select 只影响下一步；而 `session` 级提前 select 会让每次切换都追加一条用户可见的
+//   `[model changed: …]` 提示并击穿 KV 缓存。会话级手动切换是零噪声、可持续的方案。
 //
-// 设计文档：design/2026-09-10-dual-model-design.md
+// 设计文档：design/2026-09-10-dual-model-design.md、design/CHANGELOG.md 2026-11-15 条
 
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { messagesHaveImage, deriveAgentMessages } from './lib/content.js'
-import { decideRoute, applyRoute, normalizeRoute } from './lib/routing.js'
-import { decideAdmission, imageContextOnFailure } from './lib/admission.js'
+import { normalizeRoute } from './lib/routing.js'
+import { decideAdmission } from './lib/admission.js'
 import { createCapabilityIndex, resolveRouteCapability } from './lib/capability.js'
 import { DualModelStore, DEFAULT_CONFIG } from './lib/store.js'
 import { watchSettingsInvalidation } from './lib/invalidation.js'
@@ -173,136 +173,48 @@ export async function apply(ctx, config) {
 
   // ---- 1. 可选服务：本体补丁的准入委托目标 ----------------------------------
   /**
-   * 已成功建立**图片执行通道**的 agent id 集合。
+   * 本会话当前是否「已经在使用辅助模型」。
    *
-   * 「成功」= `agent/pre-step` 与 `agent/request` 两个监听都已挂上 —— 只有这时，
-   * 准入侧放行的图才**真的**会被路由到辅助模型。集合里没有该 agent 时 `for()` 一律不接管，
-   * 让本体走原生分支给出**可见的**拒绝（`Model "X" does not support image input`），
-   * 而不是放行一张没有任何模型会看的图。
-   *
-   * 这条约束是 2026-09-29 补的：此前 `for()` 只看"是否启用 + 是否配置"，
-   * 与路由侧 `decideRoute` 的 `hasImage` 判据**不同源**，存在静默丢图链（见 lib/admission.js 头注）。
+   * 方案 B（2026-11-15）：准入只在当前实际模型 = 辅助模型时接管 —— 用户先点
+   * 「用辅助模型」（POST /dual-model/api/switch），再发图，图片才被放行；若仍用
+   * 主模型，本服务返回 undefined，本体走原生准入给出**可见的**拒绝
+   * （Model "X" does not support image input），而不是放行一张没人处理的图。
    */
-  const channelReady = new Set()
+  function currentRouteOf(agent) {
+    try {
+      const current = agent?.model?.current?.()
+      if (current === undefined || current === null) return undefined
+      return { provider: String(current.provider), model: String(current.model) }
+    } catch {
+      return undefined
+    }
+  }
 
   ctx.effect(() => ctx.provide(SERVICE_KEY, {
     /**
-     * 本会话当前的"图片执行路由"。
+     * 本会话当前的「图片执行路由」。
      *
      * @param {object} agent - 请求准入的 agent。
      * @returns {{provider: string, model: string} | undefined} 接管时返回路由；
-     *   不接管（未启用 / 未配置 / 通道未建立）返回 `undefined`，本体随即走原生准入分支。
+     *   不接管（未启用 / 未配置 / 当前不在辅助模型）返回 undefined，本体走原生准入分支。
      */
     for(agent) {
-      let id
-      try {
-        id = String(agent?.id)
-      } catch {
-        id = ''
-      }
+      const assist = normalizeRoute({ provider: state.assistProvider, model: state.assistModel })
+      const current = currentRouteOf(agent)
+      const onAssist = assist !== undefined && current !== undefined
+        && current.provider === assist.provider && current.model === assist.model
       return decideAdmission({
         enabled: state.enabled,
         assist: { provider: state.assistProvider, model: state.assistModel },
-        channelReady: channelReady.has(id),
+        channelReady: onAssist,
       })
     },
   }), 'dual-model: vision route service')
 
-  // ---- 2. 每步的图片上下文 + 路由 -------------------------------------------
-  // key = sessionId 字符串；每步由 pre-step 重算，因此会随 compaction 自动回落。
-  const imageContext = new Map()
-
-  const attach = (agent) => {
-    let id
-    try {
-      id = String(agent.id)
-    } catch (error) {
-      // 留痕而非静默：attach 失败 ⇒ 该会话的图片执行通道不存在 ⇒ 准入侧据此**不接管**
-      // （见 decideAdmission）。静默的话，用户只会看到"配了辅助模型却发不出图"，无从归因。
-      console.warn('[dual-model] agent.id 读取失败，本会话不参与图片路由', error)
-      return
-    }
-    let agentCtx
-    try {
-      agentCtx = agent.ctx
-    } catch (error) {
-      console.warn('[dual-model] agent.ctx 读取失败，本会话不参与图片路由', { id, error })
-      return
-    }
-    if (agentCtx === undefined || agentCtx === null) {
-      console.warn('[dual-model] agent.ctx 不可用，本会话不参与图片路由', { id })
-      return
-    }
-
-    // 本步是否处于图片上下文：先看本步进入的消息，再补上完整会话历史
-    // （历史里仍有图时，官方会把图投影成占位符——那正是必须继续走辅助模型的情形）。
-    ctx.effect(() => agentCtx.on('agent/pre-step', async (payload, next) => {
-      const decision = await next()
-      let hasImage = false
-      try {
-        hasImage = messagesHaveImage(decision?.messages)
-        if (!hasImage) hasImage = messagesHaveImage(deriveAgentMessages(payload?.agent ?? agent))
-      } catch (error) {
-        // 判定失败**不能**默认「无图」：准入侧已按"有图"放行，这里判成无图就是静默丢图。
-        // 保守取 true（多切一次辅助模型），并留痕 —— 策略与理由见 lib/admission.js。
-        hasImage = imageContextOnFailure(error)
-      }
-      imageContext.set(id, hasImage)
-      return decision
-    }), 'dual-model: pre-step image context')
-
-    // 据上下文替换本步的调用配置。
-    ctx.effect(() => agentCtx.on('agent/request', async (payload, next) => {
-      const requestConfig = await next()
-      const decision = decideRoute({
-        enabled: state.enabled,
-        assist: { provider: state.assistProvider, model: state.assistModel },
-        hasImage: imageContext.get(id) === true,
-        current: { provider: String(requestConfig.provider), model: String(requestConfig.model) },
-      })
-      if (decision.kind !== 'assist') return requestConfig
-      return applyRoute(requestConfig, decision)
-    }), 'dual-model: request routing')
-
-    // 两个监听都挂上了 ⇒ 图片执行通道建立 ⇒ 准入侧可以接管控入。
-    // 刻意放在最后一行：上面任一步抛错都不会把该 agent 标成"就绪"，准入就不会放行没人处理的图。
-    channelReady.add(id)
-  }
-
+  // ---- 2. 会话查询（不再逐 agent 挂监听） ------------------------------------
+  // 方案 B：不再有 pre-step / request 监听与 imageContext；只在 /switch 时对目标
+  // agent 调一次 model.select()。findAgent() 需要这个服务句柄。
   const agents = ctx.get('agents')
-  if (agents !== undefined) {
-    let existing = []
-    try {
-      existing = agents.list()
-    } catch (error) {
-      console.warn('[dual-model] agents.list() 读取失败，现有会话不参与图片路由', error)
-    }
-    for (const agent of existing) {
-      // 逐 agent 兜底：此前 try 包住了整个循环，一个 agent 抛错会让剩余全部丢掉路由，
-      // 与「单个 agent 挂载失败不影响其余」这句注释承诺不符。
-      try {
-        attach(agent)
-      } catch (error) {
-        console.warn('[dual-model] agent 图片路由挂载失败', error)
-      }
-    }
-    ctx.effect(() => ctx.on('agent/created', (payload) => {
-      try {
-        attach(payload.agent)
-      } catch (error) {
-        console.warn('[dual-model] 新 agent 图片路由挂载失败', error)
-      }
-    }), 'dual-model: agent/created')
-    ctx.effect(() => ctx.on('agent/disposed', (payload) => {
-      let id = ''
-      try {
-        id = String(payload.agent.id)
-      } catch { /* 取不到 id 时下面的删除是 no-op */ }
-      imageContext.delete(id)
-      // 通道随 agent 一并作废：id 若被复用，残留的"就绪"标记会让准入放行一张没人处理的图。
-      channelReady.delete(id)
-    }), 'dual-model: agent/disposed')
-  }
 
   // ---- 3. 能力目录缓存失效 --------------------------------------------------
   ctx.effect(() => ctx.on('llm/adapters-updated', () => capability.invalidate()), 'dual-model: adapters invalidation')
@@ -365,11 +277,14 @@ export async function apply(ctx, config) {
     }
   }
 
-  /** 组装控件的完整视图：配置 + 双方能力 + 视觉候选 + 图片归属结论。 */
+  /** 组装控件的完整视图：配置 + 双方能力 + 视觉候选 + 当前会话路由 + 图片归属结论。 */
   async function buildState(sessionId) {
     const assist = normalizeRoute({ provider: state.assistProvider, model: state.assistModel })
     const agent = findAgent(sessionId)
     const primary = readPrimaryRoute(agent)
+    const current = currentRouteOf(agent)
+    const onAssist = assist !== undefined && current !== undefined
+      && current.provider === assist.provider && current.model === assist.model
 
     const [assistCap, primaryCap, catalog] = await Promise.all([
       assist === undefined ? Promise.resolve(undefined) : resolveRouteCapability(ctx, assist.provider, assist.model),
@@ -384,6 +299,11 @@ export async function apply(ctx, config) {
       enabled: state.enabled,
       assist: { provider: state.assistProvider, model: state.assistModel },
       primary: primary ?? null,
+      // 本会话当前实际路由（方案 B 的切换状态），以及「是否已在辅助模型上」。
+      current: current ?? null,
+      onAssist,
+      // 能否切换：会话在运行 + 双模型启用 + 辅助模型已配置 + 主模型路由已知。
+      canSwitch: agent !== undefined && state.enabled === true && assist !== undefined && primary !== undefined,
       primaryVision,
       assistVision,
       assistName: assistCap?.name ?? null,
@@ -408,6 +328,48 @@ export async function apply(ctx, config) {
 
     if (route === '/state' && (req.method === 'GET' || req.method === undefined)) {
       sendJson(res, 200, await buildState(url.searchParams.get('sessionId') ?? ''))
+      return
+    }
+
+    // 方案 B：会话级手动切换。target = 'assist' 切到辅助模型，其他值切回主模型。
+    if (route === '/switch' && req.method === 'POST') {
+      let body
+      try {
+        body = await readJson(req)
+      } catch (error) {
+        sendJson(res, 400, { error: error instanceof Error ? error.message : 'invalid body' })
+        return
+      }
+      const sessionId = typeof body?.sessionId === 'string' ? body.sessionId : ''
+      const target = typeof body?.target === 'string' ? body.target : ''
+      const agent = findAgent(sessionId)
+      if (agent === undefined || agent === null) {
+        sendJson(res, 422, { error: '会话未在运行（或不存在），无法切换模型' })
+        return
+      }
+      let model
+      try {
+        model = agent.model
+      } catch {
+        model = undefined
+      }
+      if (model === undefined || model === null || typeof model.select !== 'function') {
+        sendJson(res, 503, { error: '当前会话没有可用的模型选择接口（agent.model 缺失）' })
+        return
+      }
+      const assist = normalizeRoute({ provider: state.assistProvider, model: state.assistModel })
+      const selection = target === 'assist' ? assist : readPrimaryRoute(agent)
+      if (selection === undefined) {
+        sendJson(res, 422, { error: target === 'assist' ? '辅助模型未配置' : '主模型路由未知' })
+        return
+      }
+      try {
+        model.select({ provider: selection.provider, model: selection.model })
+      } catch (error) {
+        sendJson(res, 500, { error: error instanceof Error ? error.message : 'select failed' })
+        return
+      }
+      sendJson(res, 200, await buildState(sessionId))
       return
     }
 

@@ -333,14 +333,20 @@ light 的完整命令行与 stderr。
 **第九处是上游社区插件**（`@yeesy369/dsh-browser-playwright`，改写 profile 里安装的第三方包）。
 两者共同点：**包里更新/重装会被覆盖、需重新应用**；补丁规则与基线文件均已入库，可重建/可校验/可回退。
 
+> **2026-11-15（DSH 0.2.2-rc.3）后实际在役：7 件本体 + 1 件第三方**。本体里
+> **`dsh-client-ui-settings-models` 退役**（官方重写模型设置页，`editing` 从 `Map<index>` 改单目标、
+> `reindexOnRemove` 删除，旧 index 口径状态失效；按「宁可退役、不半改」处理，设置页恢复官方原样，
+> 「逐模型测试连通性」改由 `plugins/dsh-model-probe` 注册官方 `settings.models.footer` 扩展区恢复）、
+> **`dsh-cordis-host-runner`** 更早已退役；两件均在 `patch.mjs` 标 `RETIRED`、`patch-live-audit` 自动跳过。
+
 | 补丁 | 目标包 | 做什么 |
 |---|---|---|
-| [`dsh-client-ui-settings-models`](patches/dsh-client-ui-settings-models/README.md) | 官方设置页 | 逐模型「思考强度」下拉 + 「测试连通性」按钮 |
+| ~~[`dsh-client-ui-settings-models`](patches/dsh-client-ui-settings-models/README.md)~~ | 官方设置页 | **⛔ 2026-11-15 退役**（原：逐模型「思考强度」下拉 + 「测试连通性」按钮；官方 0.2.2 重写该页后状态口径失效。测试连通性已由 `dsh-model-probe` 的 `settings.models.footer` 扩展区接替） |
 | [`dsh-client-ui-conversation`](patches/dsh-client-ui-conversation/README.md) | 官方会话头 | 窄宽度溢出保护：`headerActions` 改可收缩 + 横向可滚，消除右栏展开时的控件压叠；**展开态放行溢出**，修 0.1.7「后台任务展开栏点不开」（浮层被 `overflow:hidden` 裁掉，2026-09-28） |
 | [`dsh-client-ui-trajectory`](patches/dsh-client-ui-trajectory/README.md) | 官方轨迹页 | 首 token 计时可恢复：实时 chunk 缺位时从 `assistant/message` 紧凑流恢复，修掉「首 token 时间不可用」 |
 | [`dsh-client-ui-chat`](patches/dsh-client-ui-chat/README.md) | 官方聊天区 | 同上，作用于消息气泡的「首 token 用时（TTFT）」与窗口口径兜底统计 |
 | [`dsh-client-ui-attachment`](patches/dsh-client-ui-attachment/README.md) | 官方消息图片画廊 | 多图 tile 宽高比保持：64×64 定宽 cover 方块改为按原始比例自适应（44–220）+ contain 完整显示，修「截图被裁成方块」 |
-| [`dsh-client-ui-sidebar`](patches/dsh-client-ui-sidebar/README.md) | 官方侧边栏 | 头部悬浮提示 portal 化：**5 处** Tooltip 加 `portal: true`（2026-09-29 随 rc.2 退役品牌区那条 —— 官方删掉了那个 Tooltip），气泡改挂 body（z 1100），修左上角悬停提示被中栏盖住/裁掉 |
+| [`dsh-client-ui-sidebar`](patches/dsh-client-ui-sidebar/README.md) | 官方侧边栏 | 头部悬浮提示 portal 化：**4 处** Tooltip 加 `portal: true`（2026-09-29 随 rc.2 退役品牌区那条；**2026-11-15 再退役 `sidebar-toggle-portal`** —— 官方 0.2.2 已自带 `portal:drawer`），气泡改挂 body（z 1100），修左上角悬停提示被中栏盖住/裁掉 |
 | [`dsh-client-ui-brand-official`](patches/dsh-client-ui-brand-official/README.md) | 官方品牌徽标 | 侧边栏品牌名 **「DSH」字标 + 黑胶囊「MIASAKI」**：`sidebar.brand.name` occupant 换成部署实现，字标 cap 高与官方字标 ink 逐值等高，胶囊取官方 HARNESS 几何（内文 MIASAKI 居中），左上角读作「鲸鱼 + DSH + MIASAKI 徽标」；**2026-10-12 两次改版**（白天曾整块「DSH」，更早为 deepseek 字标 + 胶囊「MIASAKI」） |
 | [`dsh-client-ui-workspace`](patches/dsh-client-ui-workspace/README.md) | 官方会话浏览器 | **侧线会话不占列表**：`sessionVisible()` 的 origin 判定后追加一条「插件声明的侧线不显示」，判据是跨包声明（localStorage `miasaki-sidebar:sidechat:hidden:v1`，由 sidebar 插件写）。官方**已有**「建了但不进列表」形态（`origin === 'subagent'`）却没向插件开口，本补丁把同一个开口借给声明方；**声明缺席即官方原状**（fail-safe，2026-09-30） |
 | [`dsh-browser-playwright`](patches/dsh-browser-playwright/README.md) | **上游社区插件** `@yeesy369/dsh-browser-playwright` 0.8.1（host + client 双半） | **脱离上游自己适配**（2026-09-23 首次手改、2026-10-17 从 `dsh-miasaki-shared-docs/dsh-platform/patches/` 迁入本目录并首次入回归）：上游未跟进 DSH 0.1.7+ 的设置契约 ⇒ 原版在 0.2.1-rc.2 下启动即 `TypeError: settings.register is not a function`、整条不激活、浏览器工具全灭。补丁把 host `apply()` 与 client 设置卡片都改成**双轨**（新 `configForms`/`plugins.item` 优先、旧 `settingsScope` 回退，缺服务安静降级）；`patch.mjs verify` 含 **32 项双世界断言** + SHA 重建 + ESM 语法闸门 |
@@ -369,16 +375,24 @@ node patch.mjs rebuild      # A 类：同步 baseline 原版 + ORIGINAL_SHA256 �
 node patch.mjs seal         # 同上（api-session-controller 的该命令名为 seal）
 ```
 
-> **当前基线：DSH `0.2.1-rc.5`（2026-11-01 升级重打）**。本机全局 DSH 已实装
-> `0.2.1-rc.5`（npm `latest` 与 `next` 双轨均已指向它）。九件本体补丁当日全部重打：
-> **6 件**零适配（目标文件与 baseline 逐字节相同）、**chat / conversation / sidebar** 换基线并回填三常量
-> （`rebuild-baseline.mjs`，产物 SHA 见 desktop `design/CHANGELOG.md` 2026-11-01 条）；
-> **`cordis-host-runner`** 保持退役（rc.5 上 4/4 锚点仍 0 命中）。**判据教训**：sidebar 是**等长变更**
-> （36,877 B 不变，只换内嵌版本串）—— 只比 size 会误判零适配，**判据必须是 SHA-256**。
-> 逐件处置与验证见 desktop `design/CHANGELOG.md`「2026-11-01」与
-> `_refs/internal-plans/upgrade-rc5-patch-audit-2026-11-01.md`（规划类不入库）。
+> **当前基线：DSH `0.2.2-rc.3`（2026-11-15 升级重打）**。本机全局 DSH 已实装
+> `0.2.2-rc.3`（npm `next` tag；`latest` 仍是 rc.1）。本次跨越 5 个发布（alpha.2→rc.3），
+> **client 产物首次改为 minified**（chat 13,374 行 → 19 行），因此补丁锚点全面重写：
+> **2 件零适配**（attachment 的 CSS 串仍在；dual-model 的 `api-session-controller` 在 host 侧、
+> 产物未压缩）；**6 件改写锚点**（chat / trajectory / workspace / brand-official / conversation /
+> sidebar，其中 conversation 是官方把 `gap:8px` 改成 `gap:10px`、brand-official 的实现改为
+> `BrandWordmark`）；**sidebar 5 条 → 4 条**（官方已自带 `portal:drawer`，1 条退役）；
+> **settings-models 整件退役**（官方重写该页：`editing` 从 `Map<index>` 改单目标、`reindexOnRemove`
+> 删除、locale 扩到 8+ 种 —— 「逐模型测试连通性」的 index 口径状态失效；按「宁可退役、不半改」处理，
+> 设置页恢复官方原样；**同日晚已由 `plugins/dsh-model-probe` 注册官方 `settings.models.footer`
+> 扩展区恢复「连通性测试」**，不改官方文件 ⇒ 免疫后续升级）；**`cordis-host-runner`** 保持退役。
+> `patch-live-audit`：**11 目标 / 10 件在册全 patched**（0 未生效 / 0 未安装）。
+> **判据教训（新增）**：minified 产物下「锚点原文」不再稳定 —— 锚点必须按**产物形态**书写
+> （无缩进、字符串多为反引号、`/* @__PURE__ */` 等注释被剥离），且仍需 SHA-256 判据（只比 size 会误判）。
+> 逐件处置与验证见 desktop `design/CHANGELOG.md`「2026-11-15」与
+> `_refs/audit-0.2.2/patch-audit.md`（规划类不入库）。
 >
-> 历史基线记录（DSH `0.2.1-rc.3`，2026-10-25 升级重打：6 件零适配 + conversation / sidebar / workspace 换基线）。
+> 历史基线记录（DSH `0.2.1-rc.5`，2026-11-01 升级重打：6 件零适配 + chat / conversation / sidebar 换基线）。
 >
 > 历史基线记录（DSH `0.2.0-rc.2`，2026-09-29 升级重打）。七件本体补丁当日全部重打：
 > **5 件**目标文件逐字节未变（常量零改）、**chat / conversation** 换基线并回填常量、
@@ -920,7 +934,7 @@ desktop/
 │  └─ runtime.js             # legacy 回退源（build-init 缺 src/ 时使用）
 ├─ plugins/dsh-pet-panel/        # DSH web profile bundle：桌宠设置面板（设置 → 桌宠）
 ├─ plugins/dsh-session-log-move/ # DSH web profile bundle：会话日志下载入口迁移（主界面 → 轨迹页搜索栏左侧，见下）
-├─ plugins/dsh-model-probe/      # DSH web profile bundle：模型连通性真实探测（host only，设置页「测试连通性」的 B 档能力，见下）
+├─ plugins/dsh-model-probe/      # DSH web profile bundle：模型连通性真实探测（host + client 半，官方「模型」页底部 `settings.models.footer`「连通性测试」扩展区，见下）
 ├─ plugins/dsh-computer-use/     # DSH profile bundle：Computer Use GUI 工具（桌宠 v4 能力底座；上游 orb 移植 + 本地重构建，产物入库，见该目录 README）
 ├─ scripts/build-init.mjs    # 打包内联 + 令牌完备性强制校验
 ├─ scripts/diff-tokens.mjs   # 令牌漂移报告（`npm run tokens:diff`，只告警不阻塞）
@@ -1068,9 +1082,10 @@ profile 目录 `pnpm install` 并把 `lib/*` 同步到 `node_modules`（pnpm fil
 
 ## DSH 插件：模型连通性探测（`plugins/dsh-model-probe/`）
 
-设置页「测试连通性」按钮的**真实可用性探测**（host only，无 client 半侧）。配套补丁
-[`patches/dsh-client-ui-settings-models/`](patches/dsh-client-ui-settings-models/README.md)
-负责按钮侧调用，本插件负责「问对的问题」。设计见 `design/model-probe-v2.md`。
+模型连通性的**真实可用性探测**（host + client 半）。client 半注册官方 `settings.models.footer`
+扩展区（官方「模型」页底部、provider 行与「添加」控件之后；`replaceRisk: none`、无 registrant 时整块不渲染），
+列出 provider × model 并逐行/全部测试。**原 `patches/dsh-client-ui-settings-models/` 已于 2026-11-15 退役**
+（官方 0.2.2 重写模型页），本插件因此成为唯一入口，且不改官方文件。本插件负责「问对的问题」。设计见 `design/model-probe-v2.md`。
 
 **解决什么**：v1 的按钮复用官方目录探测（`GET {baseURL}/v1/models`），问的是
 「网关能不能列出模型目录」，而按钮语义是「这个模型能不能用」。StepFun Step Plan
@@ -1102,10 +1117,12 @@ profile 目录 `pnpm install` 并把 `lib/*` 同步到 `node_modules`（pnpm fil
   Host / Origin / `sec-fetch-site` 三层 + **Origin 显式端口必须等于 Host 端口**
   （`cross-port-origin`；Chromium 剥端口场景按 hostname 判定保持兼容）。
 - **无副作用**：除一次极小模型调用外不改配置、不写文件。
-- **降级**：路由 404（插件未装 / host 未重启）时补丁自动回退 v1 目录探测并附提示，
-  因此本插件是补丁的**可选**依赖，缺失不会让按钮失效。
+- **降级（2026-11-15 起）**：本插件是测试区**唯一入口**（旧 settings-models 补丁已退役）。
+  host 半未装或 host 未重启时，client 半的 `GET /model-probe-api/models` 404 ⇒ 测试区显示
+  **可读失败 + 重试**（不是空白、也不是静默消失）；`llm` 服务缺失时枚举为空并显式提示「未配置平台」。
 
-路由：`POST /model-probe-api/probe`、`GET /model-probe-api/health`、
+路由：`POST /model-probe-api/probe`、`GET /model-probe-api/health`、`GET /model-probe-api/models`
+（2026-11-15 新增：provider × model 枚举，数据源为官方 `llm` 的 `listProviders()` × `listModels()`）、
 `POST /model-probe-api/capabilities`（v0.2.0 批量能力查询：读 `llm.resolveModelInfo`，
 零提供商请求、不需要凭据，供模型页能力徽标；`llm` 缺失或 404 时徽标静默缺席）。
 

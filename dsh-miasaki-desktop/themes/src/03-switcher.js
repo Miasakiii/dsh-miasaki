@@ -137,9 +137,13 @@
     // 原因)。覆写靠特异性取胜:`#root:has([a][b]) header:has([c])` = (1,3,1) > 原规则 (1,1,1)。
     // 28px 是官方 header 的 padding-right(`.wSkVaW_header{padding:10px 28px 0 20px}`),
     // 官方若改需同步此处。
-    // 已知限制:浮窗模式(data-sidebar-right-float-host)下 panel 仍带 push+open,会被判为
-    // 已展开而撤回让位 —— 浮窗不占布局、中栏满宽,严格说仍应让位。浮窗是低频用法,
-    // 需要时再用 float-host 判据补上。
+    // 已知限制:浮窗模式下 panel 仍带 push+open,会被判为已展开而撤回让位 ——
+    // 浮窗不占布局、中栏满宽,严格说仍应让位。浮窗是低频用法,需要时再补判据。
+    // 2026-11-15(DSH 0.2.2):官方已无 `data-sidebar-right-float-host` 属性(0 命中)——
+    // 该名仅作概念保留;若将来要补,判据应从 0.2.2 的 `data-dockkit-float` /
+    // `data-sidebar-right-session` 里找(需实机 DOM 确认)。
+    // 同批核对:`data-dockkit-strip-chrome` 在 0.2.2 **仍存在**(前端壳 dist 里仍生成),
+    // 下面第 145 行的让位选择器继续有效,无需改。
     '#root:has([data-sidebar-right-panel="push"][data-sidebar-right-open]) header:has([data-conversation-header-corner]){padding-right:28px}' +
     '#root [data-conversation-header-corner]{margin-right:0;}' +
     '#root [data-sidebar-right-panel] [data-dockkit-strip-chrome]{' +

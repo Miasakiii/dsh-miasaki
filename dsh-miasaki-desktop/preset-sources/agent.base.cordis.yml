@@ -177,16 +177,17 @@
   config:
     - id: tool-subagent-control
       name: '@deepseek-ai/dsh-tool-subagent-control'
+      config:
+        interrupt: false
 
-    - id: tool-subagent-list-agents
-      name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'
 
     - id: tool-subagent
       name: '@deepseek-ai/dsh-tool-subagent'
       config:
         provider: spawn
         toolName: subagent
-        modelSelectionSettings: true
+        modelSelection: true
+        modelDiscovery: true
         # 本仓库自定义（沿用 0.1.2 侧配置）：子代理固定走 openrouter 免费模型。
         agentOptions:
           provider: openrouter
@@ -231,7 +232,7 @@
         maxDepth: provider-managed
 
     - id: workflow-worker-thread
-      name: '@deepseek-ai/dsh-workflow-worker-thread'
+      name: '@deepseek-ai/dsh-workflow-ptc'
       config:
         provider: spawn
 

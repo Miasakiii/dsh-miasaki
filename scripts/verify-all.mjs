@@ -566,16 +566,11 @@ function planDesktop() {
     cwd: join(dir, 'plugins/dsh-computer-use'),
   })
 
-  // 模型设置运行时补丁的自证：由 baseline 原始文件重建补丁产物并逐字节比对。
-  // 纯离线、不碰安装目录——DSH 升级覆盖补丁后这一项仍应 PASS，它证明的是
-  // 「补丁规则与基线自洽」，而不是「补丁此刻在安装目录里」。
-  checks.push({
-    line: 'desktop',
-    name: 'patch verify (模型设置补丁可重建)',
-    cmd: process.execPath,
-    args: [join(dir, 'patches/dsh-client-ui-settings-models/patch.mjs'), 'verify'],
-    cwd: dir,
-  })
+  // 模型设置运行时补丁（2026-11-15 在 DSH 0.2.2-rc.3 升级时退役：官方重写该页，
+  // `editing` 从 Map<index> 改单目标、`reindexOnRemove` 删除，补丁的 index 口径状态失效；
+  // 退役标记见 patch.mjs 的 RETIRED 注释，patch-live-audit 会自动跳过它）。
+  // 真机冒烟脚本保留语法检查（历史资产，重设计时复用）。
+
   // 模型设置补丁的**真机冒烟脚本**自身也必须能执行（2026-10-20 keyState 事故的固化产物）。
   // 它是升级重打后的必跑步骤，但没有任何别的东西会检查它 —— 脚本坏掉 / 语法错会静默失效，
   // 而失效的表现正是"跑不起来所以没验"。这里只做 `node --check`：纯离线、不连宿主
@@ -690,7 +685,9 @@ function planDesktop() {
   // 不发起任何网络请求——真实探测属实机项，见 smoke-test-matrix.md。
   // settings-read 双轨（≤0.1.6 get / 0.1.7 describe）同属该插件：helper 契约
   // 10 例 + probeModel 接线 2 例，锁定 0.1.7 拆掉 ctx.settings.get 后的两个世界。
-  for (const entry of ['lib/index.js', 'lib/probe.js', 'lib/settings-read.js']) {
+  // 2026-11-15 新增 client 半（独立「模型连通性」设置页）与 `listProbeModels` 单测：
+  // 它取代了退役的 settings-models 运行时补丁，是本批「免升级」的关键载体。
+  for (const entry of ['lib/index.js', 'lib/probe.js', 'lib/settings-read.js', 'client.js']) {
     checks.push({ line: 'desktop', name: `syntax plugins/dsh-model-probe/${entry}`, cmd: process.execPath, args: ['--check', join(dir, 'plugins/dsh-model-probe', entry)], cwd: dir })
   }
   checks.push({
@@ -705,6 +702,13 @@ function planDesktop() {
     name: 'test model-probe (settings 读取双轨)',
     cmd: process.execPath,
     args: [join(dir, 'plugins/dsh-model-probe/test/settings-read.test.js')],
+    cwd: join(dir, 'plugins/dsh-model-probe'),
+  })
+  checks.push({
+    line: 'desktop',
+    name: 'test model-probe (模型清单枚举)',
+    cmd: process.execPath,
+    args: [join(dir, 'plugins/dsh-model-probe/test/models.test.js')],
     cwd: join(dir, 'plugins/dsh-model-probe'),
   })
   // 桌宠面板（plugins/dsh-pet-panel）：2026-09-29 **补闸门**。

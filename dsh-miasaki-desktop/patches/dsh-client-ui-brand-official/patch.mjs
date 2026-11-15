@@ -60,18 +60,18 @@ const ORIGINAL_FILE = join(BASELINE, 'client.original.js')
 
 export const TARGET_PACKAGE = '@deepseek-ai/dsh-client-ui-brand-official'
 /** DSH 版本基线：锚点文本与原始 baseline 都取自这个版本。 */
-export const BASELINE_DSH_VERSION = '0.2.1-rc.2'
+export const BASELINE_DSH_VERSION = '0.2.2-rc.3'
 /** 官方原版 client.js 的 SHA-256（1863 B，与安装目录当前文件一致）。 */
-export const ORIGINAL_SHA256 = '22BB7E181A8D93372E1D14927B201612B09A02C84EA3D0F36933CFFF1DE47D71'
+export const ORIGINAL_SHA256 = '82E08F6B52D68109913B009759F14E5D988134B9BDCF48095AAC506B8A967EA9'
 /**
  * 应用本补丁后的 SHA-256（DSH 字标 + 黑胶囊 MIASAKI 版）。
  *
  * 与 sidebar 补丁同：**不存 patched 全文**（产物靠重建自证），
  * verify 用「由原始 baseline 重建后的 SHA 是否等于本常量」自证。
  */
-export const PATCHED_SHA256 = '250CAF785F449B9C8D8D9728A562B3163A37372C4031A3C24FB41EFA518B725D'
+export const PATCHED_SHA256 = '66E6D316891192834E17F456701F5DAF855C075E0A06B7383AF28270B8B6917B'
 /** 补丁特征串：出现即视为已应用（用于幂等与状态判定）。 */
-const PATCH_MARKER = 'return (0, react_jsx_runtime.jsx)(DshMiasakiBrandName, {});'
+const PATCH_MARKER = 'DshMiasakiBrandName'
 /**
  * 历史补丁产物特征串（两种形态）：
  *   ① 2026-09-28–2026-10-12：「deepseek 字标 + 黑胶囊 MIASAKI」；
@@ -91,12 +91,8 @@ const LEGACY_PATCH_MARKERS = [
 const EDITS = [
   {
     id: 'dsh-miasaki-brand-name-component',
-    anchor: [
-      '\t\t//#endregion',
-      '\t\t//#region lib/types/client/index.js',
-    ].join('\n'),
+    anchor: 'function OfficialBrandMark({size}){',
     replacement: [
-      '\t\t//#endregion',
       '\t\t// miasaki 部署品牌：**「DSH」字标 + 黑胶囊「MIASAKI」**（用户点名形态）。',
       '\t\t// 字标 = Segoe UI 700 / 20px 的 DSH：cap 高 14.00 与官方字标 ink',
       '\t\t//（y 4.628→18.622，高 13.99）逐值等高，基线 18.62 与官方 ink 底对齐。',
@@ -154,22 +150,13 @@ const EDITS = [
       '\t\t\t\t]',
       '\t\t\t});',
       '\t\t}',
-      '\t\t//#endregion',
-      '\t\t//#region lib/types/client/index.js',
+      'function OfficialBrandMark({size}){',
     ].join('\n'),
   },
   {
     id: 'dsh-miasaki-brand-name-usage',
-    anchor: [
-      '\t\tfunction OfficialBrandName() {',
-      '\t\t\treturn (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.BrandWordmark, { includeMark: false });',
-      '\t\t}',
-    ].join('\n'),
-    replacement: [
-      '\t\tfunction OfficialBrandName() {',
-      '\t\t\treturn (0, react_jsx_runtime.jsx)(DshMiasakiBrandName, {});',
-      '\t\t}',
-    ].join('\n'),
+    anchor: 'function OfficialBrandName(){return(0,react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives.BrandWordmark,{includeMark:false})}',
+    replacement: 'function OfficialBrandName(){return(0,react_jsx_runtime.jsx)(DshMiasakiBrandName,{})}',
   },
 ]
 

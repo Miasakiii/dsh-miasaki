@@ -43,7 +43,13 @@ const NS = 'llm-pi-ai';
 const HEALTH_PATH = '/model-probe-api/health';
 const PROBE_PATH = '/model-probe-api/probe';
 const CAPABILITIES_PATH = '/model-probe-api/capabilities';
-const PLUGIN_VERSION = '0.2.1';
+/**
+ * 模型清单（2026-11-15 新增）：官方「模型」页底部「连通性测试」扩展区用它列出本机可测路由。
+ * 数据源是官方 `llm` 服务（`listProviders()` × `listModels()`），与 composer 的
+ * 模型选择器同源；服务缺席时返回空数组（降级为空态，不是错误页）。
+ */
+const MODELS_PATH = '/model-probe-api/models';
+const PLUGIN_VERSION = '0.2.2';
 
 /** A request body beyond this is refused before parsing — the client only ever sends a few fields. */
 const MAX_BODY_BYTES = 64 * 1024;
@@ -323,6 +329,53 @@ async function sendOnce({ api, baseURL, model, apiKey, stage, timeoutMs }) {
  * @param request - provider / model / optional draft baseURL, api, apiKey.
  * @returns the probe result in the shared vocabulary.
  */
+/**
+ * Enumerate the provider routes and models this host can talk to.
+ *
+ * 数据源是官方 `llm` 服务（`listProviders()` × `listModels()`），与 composer 的
+ * 模型选择器同源。逐 provider 隔离失败：一个 adapter 抛错只让它的行缺席。
+ * `image` 取 `inputModalities` 是否含 `'image'`；缺省（未知）时为 null，不猜 false。
+ *
+ * @param ctx - plugin context.
+ * @returns 扁平行数组 `{ provider, providerName, model, name, description, image, reasoning }`.
+ */
+export async function listProbeModels(ctx) {
+  const llm = optionalService(ctx, 'llm');
+  if (!llm || typeof llm.listProviders !== 'function' || typeof llm.listModels !== 'function') return [];
+  let providers = [];
+  try {
+    providers = llm.listProviders();
+  } catch {
+    return [];
+  }
+  const rows = [];
+  for (const provider of Array.isArray(providers) ? providers : []) {
+    const providerId = pickString(provider?.id);
+    if (providerId === null) continue;
+    let models = [];
+    try {
+      models = await llm.listModels(providerId);
+    } catch {
+      models = [];
+    }
+    for (const model of Array.isArray(models) ? models : []) {
+      const modelId = pickString(model?.id);
+      if (modelId === null) continue;
+      const modalities = Array.isArray(model.inputModalities) ? model.inputModalities.map(String) : null;
+      rows.push({
+        provider: providerId,
+        providerName: pickString(provider?.name) ?? providerId,
+        model: modelId,
+        name: pickString(model?.name) ?? modelId,
+        description: pickString(model?.description) ?? null,
+        image: modalities === null ? null : modalities.includes('image'),
+        reasoning: model?.reasoning !== undefined && model?.reasoning !== null ? true : null,
+      });
+    }
+  }
+  return rows;
+}
+
 export async function probeModel(ctx, request) {
   const model = pickString(request?.model);
   if (model === null) return { ok: false, kind: 'no-model' };
@@ -447,6 +500,9 @@ export function apply(ctx, config) {
   // client must be able to tell a broken plugin (HTTP 404) from a model that
   // answered 401 — collapsing them would rebuild the v1 bug in a new place.
   register(PROBE_PATH, 'POST', async (req) => ({ result: await probeModel(ctx, await readBody(req)) }));
+
+  // 「连通性测试」扩展区（settings.models.footer）的清单来源（2026-11-15）。
+  register(MODELS_PATH, 'GET', async () => ({ models: await listProbeModels(ctx) }));
 
   // Badge data for the patched Models page: image / reasoning per model id,
   // resolved from the same llm service the composer picker reads. A host

@@ -1,5 +1,33 @@
 # 变更记录 — dsh-miasaki-dual-model
 
+## 2026-11-15 · DSH 0.2.2 适配：自动按图路由退役，改为会话级手动切换（方案 B）
+
+**背景**：DSH 0.2.2 的 `dsh-agent-loop` 在 `agent/request` 之后硬校验返回值
+（`lib/index.js:1013-1014`：provider/model 必须等于本步已固定的 selection，否则抛错）。
+本插件旧实现正是在 `agent/request` 里返回改了 provider/model 的 config ⇒ 含图步骤一旦
+触发路由就会抛错（第一段页面级验证覆盖不到发消息路径，故未暴露）。同时 0.2.2 的步骤模型
+在 `prepareStep` 开头就固定，`agent/pre-step` 里 select 只影响下一步 —— 「按图自动路由」
+在官方机制下必然产生切换噪声（每轮一条用户可见的 `[model changed]`），故放弃。
+
+**变更（方案 B，用户拍板）**：
+
+- **host 半**：删除 `agent/pre-step` / `agent/request` 两层监听与 `imageContext`；
+  `dualModelVisionRoute.for()` 语义改为「**当前实际模型 = 辅助模型**才接管准入」
+  （用户先切、再发图；未切时本体走原生准入给出可见的「模型不支持图片」拒绝）。
+  新增 `POST /dual-model/api/switch`（`{sessionId, target:'main'|'assist'}`）——
+  查 agent 后调官方 `agent.model.select({provider, model})`；`/state` 增加
+  `current` / `onAssist` / `canSwitch` 三个字段供控件显示。
+- **client 半**：面板新增「本会话使用：主模型 / 辅助模型」切换行；状态文案改为
+  「先切模型、再发图」的显式指引；保留辅助模型选择、能力徽标、图片归属提示、总开关。
+- **保留不动**：可选服务 `dualModelVisionRoute` 的契约（本体补丁 `patches/dsh-api-session-controller/`
+  继续按原样消费）、准入判定（`lib/admission.js`）、能力探测（`lib/capability.js`）、配置持久化。
+- **保留文件**：`lib/routing.js` 的纯函数（`normalizeRoute` 仍被 host 使用；`decideRoute` /
+  `applyRoute` 保留 + 单测保留，作为历史契约与未来若官方放开 request 路由的复用点）。
+
+**验证**：单测 **60 例全过**（routing 纯函数测试不受影响）；实机 miasaki profile 启动
+**93 client entries**、页面 HTTP 200、`/dual-model/api/*` 围栏与 `/switch` 路由可用；
+含图消息的手动切换链路归用户实机走查（矩阵 E60）。
+
 ## 2026-10-20 · 路由接入内核准入 + 结构围栏端口判据（ff54a）
 
 **背景**：`/dual-model/api/*` 是 webServer 上自注册的 prefix 路由，不经过内核 `/api` 的

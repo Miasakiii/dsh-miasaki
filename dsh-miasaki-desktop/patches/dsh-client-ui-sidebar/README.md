@@ -1,5 +1,9 @@
 # DSH 侧边栏头部「悬浮提示被遮盖」修复运行时补丁
 
+
+> **2026-11-15 · DSH 0.2.2-rc.3 适配**：5 条编辑 → **4 条**：`sidebar-toggle-portal` 退役（官方新版已自带 `portal:drawer`）；其余 4 条锚点 minified 化（`label:t(`…`),shortcutKeys:…,delayMs:500,…`）；`PATCH_MARKER` 改为 `label:t(`toggle.open`),…,delayMs:500,portal:true,`。产物 41,935B / `BBA08691…`。
+> 基线常量已抬到 `0.2.2-rc.3`；逐件处置与验证见 desktop `design/CHANGELOG.md`「2026-11-15」与
+> `_refs/audit-0.2.2/patch-audit.md`（规划类不入库）。
 > 官方侧边栏（`@deepseek-ai/dsh-client-ui-sidebar`）头部控件（左上角 logo、
 > 侧边栏开关、折叠态「新会话」、面板行、`shell.leading` 窗槽控件）的 Tooltip
 > **都不带 portal**：气泡作为锚点的兄弟节点渲染在侧边栏列内，靠

@@ -1,5 +1,9 @@
 # DSH 轨迹页「首 token 计时可恢复」运行时补丁
 
+
+> **2026-11-15 · DSH 0.2.2-rc.3 适配**：同 chat：锚点 minified 化（`function isTokenDelta(chunk){` / `firstTokenTime:state.firstTokenTime??null,`）；行为自证 8/8。产物 372,443B / `375C5137…`。
+> 基线常量已抬到 `0.2.2-rc.3`；逐件处置与验证见 desktop `design/CHANGELOG.md`「2026-11-15」与
+> `_refs/audit-0.2.2/patch-audit.md`（规划类不入库）。
 > 现象（2026-09-10 用户截图）：轨迹页计时面板里 **首 token 延迟 / 生成 / 吞吐量三行
 > 同时**显示「首 token 时间不可用」，而同一次会话「统计」对话框里的平均 TTFT 一直正常。
 >
