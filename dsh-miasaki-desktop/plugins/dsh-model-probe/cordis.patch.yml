@@ -1,10 +1,12 @@
 # dsh-model-probe
 #
-# DSH web profile bundle：模型连通性真实探测（host only，无 client 半侧）。
+# DSH web profile bundle：模型连通性真实探测（host + client 半）。
 #
-# 设置页「测试连通性」按钮由 desktop 线补丁
-# （patches/dsh-client-ui-settings-models/）改写，按钮点击后 fetch 本插件的
-# 同源 JSON 路由；UI 本身仍在官方 Models 页，本插件不注册任何 slot。
+# 2026-11-15（DSH 0.2.2 适配）：原「改官方模型设置页」的运行时补丁
+# （patches/dsh-client-ui-settings-models/）已退役（官方重写该页，index 口径状态失效）。
+# 功能改由**本插件自己的 client 半**承接：注册官方预留的 settings.models.footer
+# 扩展区（provider 行与「添加」控件之后；replaceRisk: none、无 registrant 时整块不渲染），
+# **不改官方文件 ⇒ 免疫后续 DSH 升级**。UI 仍在「设置 → 模型」页内，不单开设置栏。
 #
 # host 侧能力：
 #   POST /model-probe-api/probe  —— 两段式探测：先发必然被参数校验拒绝的
@@ -12,6 +14,10 @@
 #     「key 好且端点通」(400)，仅在后者继续发 max_tokens=1 的生成请求。
 #     响应外层 ok 表示「探测执行了」，内层 result.ok 表示「模型可用」。
 #   GET  /model-probe-api/health —— 就绪探针（版本 / 支持的协议 / 超时）。
+#   GET  /model-probe-api/models —— 2026-11-15 新增：client 半「连通性测试」区的
+#     清单来源（listProbeModels：官方 llm 的 listProviders × listModels，
+#     逐 provider 隔离失败，image 缺省为 null 不猜 false）。
+#   POST /model-probe-api/capabilities —— 模型能力徽标（读 llm.resolveModelInfo）。
 #
 # 凭据：优先用请求体里携带的表单临时 key（尚未保存的新 key）；只有「请求未给
 # baseURL」或「请求 baseURL 与 profile 的 baseURL 同源」时才经 credentials 服务

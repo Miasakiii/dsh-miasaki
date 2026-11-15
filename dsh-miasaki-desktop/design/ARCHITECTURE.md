@@ -192,11 +192,12 @@ desktop/
 ├─ plugins/                 # 四个 DSH profile 插件包(各自带 README 与 test)
 │  ├─ dsh-pet-panel/        # 桌宠设置面板(设置 → 桌宠)
 │  ├─ dsh-session-log-move/ # 会话日志下载入口迁移(主界面 → 轨迹页)
-│  ├─ dsh-model-probe/      # 模型连通性真实探测(host only)
+│  ├─ dsh-model-probe/      # 模型连通性真实探测(host + client: client 注册官方 settings.models.footer)
 │  └─ dsh-computer-use/     # Computer Use GUI 工具(桌宠 v4 能力底座)
-├─ patches/                 # DSH 本体运行时补丁(九件目录 = 八件生效 + 一件退役)
+├─ patches/                 # DSH 本体运行时补丁(九件目录 = 七件生效 + 二件退役)
 │  │                        #   规则 patch.mjs + baseline/ 原始与产物,可重建 / 校验 / 回退
-│  └─ dsh-cordis-host-runner/  # 已于 2026-09-29 退役(官方 rc.2 自行实现同一修复)
+│  ├─ dsh-cordis-host-runner/  # 已于 2026-09-29 退役(官方 rc.2 自行实现同一修复)
+│  └─ dsh-client-ui-settings-models/  # 已于 2026-11-15 退役(官方 0.2.2 重写模型设置页)
 ├─ preset-sources/          # 桌宠预设维护材料唯一住处(*.persona.txt + *.preset.yml + apply-presets.ps1)
 ├─ scripts/                 # 构建链:build-init / cut-frames / inverse-states / make-icons /
 │                           #   gen-bubbles / deploy-local / diff-tokens / verify-themes /
