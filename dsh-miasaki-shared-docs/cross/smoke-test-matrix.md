@@ -21,11 +21,12 @@ node scripts/verify-all.mjs            # 九线 + 仓库级治理闸门全量
 node scripts/verify-all.mjs sidebar    # 只跑一条线（sidebar / canvas / fleet / desktop / ssh / dual-model / appearance / usage / free-model / repo）
 ```
 
-**全量基线**（**九线 + 仓库级治理闸门**；**静态全量 2026-11-04 口径 202 项** ——
+**全量基线**（**九线 + 仓库级治理闸门**；**静态全量 2026-11-15 口径 200 项** ——
 `repo/md-links` 扫入库文档（206 文档；2026-11-04 实跑曾红 5 处，均为 appearance 线本地 M6 路线图未入库；2026-11-06 按「规划类不入库」移入 `_refs/internal-plans/`，引用改成行内路径，复跑 0 断链）、`style` 37 处命中全部在基线内；
-sidebar 13 / canvas **15** / **fleet 34** /
-desktop **45** / ssh 31 / **dual-model 16** / appearance 18 / **usage 7** / **free-model 16** /
-**repo 7**；**内核基线 DSH `0.2.1-rc.5`**（2026-11-01 升级）；**Node v22.19.0 与 CI 同源实跑**
+**2026-11-15 口径变化（DSH 0.2.2-rc.3 升级批 + 审查退役 + 模型连通性恢复）**：基线 202 → **200** 项 —— Sidebar 13 → **10**（审查 tab 退役：4 个审查测试文件整份删除、新增 `review-retired.test.js` 防回潮；2 语法 + 8 测试文件，**85 例**）；desktop 45 → **46**（settings-models 补丁退役 −1、`dsh-model-probe` 新增 client.js 语法 + `test/models.test.js` +2）；
+sidebar **10** / canvas **15** / **fleet 34** /
+desktop **46** / ssh 31 / **dual-model 16** / appearance 18 / **usage 7** / **free-model 16** /
+**repo 7**；**内核基线 DSH `0.2.2-rc.3`**（2026-11-15 升级）；**Node v22.19.0 与 CI 同源实跑**
 （2026-11-04 `--record` 落账一行，含分组统计，见下）。下表各项标注的是建表时的快照；上一版基线为 2026-10-18 实测 186 项、
 2026-10-08 起分母 182 → 2026-10-17 起 **183** → **184**（上游社区插件补丁入闸门）→ **185**（桌宠 R20 音效闸门）
 → **186**（桌宠 R20-c halo 闸门）→ **185**（2026-10-19 R20-c 重做：预渲染环素材退役，halo 产物闸门移除）
@@ -136,7 +137,7 @@ desktop **45** / ssh 31 / **dual-model 16** / appearance 18 / **usage 7** / **fr
 
 > **2026-10-12 首发已发布（7/7）**：七个插件全部上架 npm，`dsh plugin add` 可用 ——
 > `@miasaki/dsh-canvas@0.5.0` / `@miasaki/dsh-appearance@0.1.0` / `@miasaki/dsh-dual-model@0.1.3` /
-> `@miasaki/dsh-free-model@0.4.0` / `@miasaki/dsh-sidebar@0.10.0` / `@miasaki/dsh-ssh@0.1.0` /
+> `@miasaki/dsh-free-model@0.4.0` / `@miasaki/dsh-sidebar@0.11.0` / `@miasaki/dsh-ssh@0.1.0` /
 > `@miasaki/dsh-token-monitor@0.6.1`。**发布前处置**：① 上一批的分发就绪订正（元数据 + `files`
 > + 各线 README 去掉「尚未发布」字样 —— **那行会随包印在 npm 页面上**）；
 > ② 全量回归 **182 项十类全 PASS**；③ `npm publish --dry-run` **7/7**。
@@ -269,7 +270,7 @@ desktop **45** / ssh 31 / **dual-model 16** / appearance 18 / **usage 7** / **fr
 
 | 线 | 项数 | 内容 | 结果 |
 |---|---:|---|---|
-| sidebar | 13 | `index.js`/`client.js` 语法 + 11 个测试文件（review-data 5 / review-view 10 / review-grouping 3 / review-view-store 6 / rightbar-guide 4 / terminal-launcher 7 / api-routing 12 / terminal-hub 15 / session-cwd / titlebar-button / **sidechat-registry 31**（含 M2.1 辅助对话登记表 13 例 + 侧线 goal 补偿 6 例 + **不占列表声明 5 例** + **继承段判据 5 例** + **折叠 CSS 与作用域契约 2 例**，2026-09-30），共 **104 例**） | PASS |
+| sidebar | **10** | `index.js`/`client.js` 语法 + **8 个测试文件**（api-routing 9 / **review-retired 4**（2026-11-15 审查退役防回潮）/ rightbar-guide 4 / session-cwd 7 / **sidechat-registry 31**（含 M2.1 辅助对话登记表 13 例 + 侧线 goal 补偿 6 例 + **不占列表声明 5 例** + **继承段判据 5 例** + **折叠 CSS 与作用域契约 2 例**，2026-09-30）/ terminal-hub 19 / terminal-launcher 7 / titlebar-button 4），共 **85 例**（2026-11-15 实测；原 13 项 104 例 —— 审查退役净减 23 例） | PASS |
 | canvas | 14 | 三入口语法 + 10 个测试文件共 **116 例**（**2026-09-30 实测**；旧记「9 文件 100 例」是历史口径失真 —— 本轮 +11 例，其余差额来自此前漏记。含 mergeStale 失效、external-views 外部视图槽、header-adaptive 会话头自适应、**store-retention 存储治理**：载荷截断保头+标记 / `result` 保持 `null` / 窗口只留最近 50 条 / ★ 裁剪水位防 replay 复活 / 老 store 载入即迁移并落盘 / 已合规文件不重写；**同步体量预算**（2026-09-26）：全量 `sessions/sync` 独占 2MiB 预算、超限报错带实际字节数、client 侧失败只留痕一次；**DSH 0.1.7 会话导航适配**（2026-09-27）：`ctx.uiWorkspace.openSession` 取代已删除的 `ctx.sessions.open`、画布发消息先打开再借 scope、bridge 失败留痕且 toast 带真实原因；**辅助对话标注**（2026-09-30，`sidechat-badge.test.js` 9 例 + `conversation-cards` +2 例）：声明缺失/命中/坏 JSON 只留痕一次/形态容错/缓存失效/三处标注源码契约/storage 而非轮询/样式明暗两套/解耦契约） | PASS |
 | fleet | **32** | 各层判定与接线（liveness **9 例**（含首跑口径 `isFirstRun`）/ bus-contract **26** / bus-apply 27 / bus-integration **27** / task-graph 14 / capability-graph 18 / **config-drift 14（P0-B） / failure-classify 11（P1-A） / agent-facts 5（P2-B） / scheduler 7（P2-D） / schema-version 4（P2-E） / selection-policy 5（P2-F） / profile 4（P2-G）** / verifier **36**（含首跑豁免四条边界 + WORK-01 判官前置确定性闸 7 项），共 **207 例**，及 `task-ready` `agent-pick` `verifier-pick` 的 `--check`、**dispatch 能力闸门接线**、**dispatch 可派 + 验证闸门接线（2026-09-30 新增，**47 项**纯文本断言：G1 闸门函数 / 两处**调用点** / 复用判定器 / assignee 一致性 / 冷启动降级 / 两侧成对的判活文案 / BUS_ROOT 对齐 / CLI 存在性预检 / 崩溃残留恢复入口 / 终态判定失败不静默回退 / 预算口径分歧 / 台账坏行拒绝 / **G4 验证闸门函数与调用点 / 风险声明解析 / 等级映射不猜 / 验证任务书生成 / 未声明即跳过** / **首跑口径单点与两个消费方（5 项）** / 事件函数与两类事件 / 事件不阻断 / 判定器结构化字段 `agent` 与 `bus_bad_lines` / **P0-A 类型闸门函数与两个调用点（2026-10-21，+5 项）** / **P2-A 信任闸门函数与两个调用点（2026-10-21，+5 项）**）**）+ server.js 语法 + **fence.cjs 语法 + fleet-monitor 信任围栏 **33 例**（2026-09-26 新增三道判定 / 403 不带 CORS 头 / 过围栏才进业务分支；2026-09-30 P1 增判定层端点与区块四例；2026-10-21 P0-B 增 `/api/drift` 两例）** + **dispatch-state 11 例（K4 终态判定 + 两个 ps1 的语法闸门 + 派单执行期间心跳刷新两组）** + **dispatch-gate 43 例（G1 可派 + G4 验证闸门 + P1-A 失败分类 + P2-A 信任闸门夹具：放行 / 状态非 queued / assignee 不一致 / 依赖未满足 / 开关未关 / 冷启动降级 / 僵尸 / 任务不在台账 / 台账坏行 / `-ResetStatus` 六态 / **G4 六态** / 预检不写总线 / `-ShowCommand` 只读 / 命令构造两例 / 语法——2026-09-30 新增）+ **fleet-monitor 判定层区块 (P1) 10 项断言**（2026-09-30）—— 连同上面各测试文件，全线用例 **302 例**（2026-10-21 实测：P0-A +6 / P0-B +16 / P1 +17 / P2 +3 / P2-B +8 / P2-D +9 / P2-E +4 / P2-F +5 / P2-G +4；逐文件：liveness 9 / bus-contract 26 / bus-apply 27 / bus-integration 27 / task-graph 14 / capability-graph 18 / config-drift 14 / failure-classify 11 / agent-facts 5 / scheduler 7 / schema-version 4 / selection-policy 5 / profile 4 / verifier 29 / fleet-monitor 33 / dispatch-state 9 / dispatch-gate **43** / fleet-panel host 10 + client 7）** + validate-bus + publish-pulse + validate-bus --strict | PASS |
 | desktop | **43** | gen-init（令牌校验 + **W0 三道产物自校验**：样式 JSON 可解析且键集一致 / 目录下 `.js` 必须全部登记进 `MANIFEST.order`（漏登记＝静默不打包）/ 写盘字节一致）+ tokens:diff（无漂移）+ **注入脚本语法闸门**（`syntax injected/theme-init.js`——`themes/src/*.js` 拼接产物，WebView2 每个文档都跑）+ **鉴权 cookie 兜底链行为闸门**（6 例：已有 cookie 只按原值续期 / 401 熔断上限与可见提示 / document_start 不误清计数）+ **启动页契约**（11 例：S4a 视觉层 10——动画只准 transform/opacity、扫描线 opacity ≤ .06、零新增色、reduced-motion 全静止、类名纪律、就绪回弹 VM 驱动幂等；S3 拖放安全网 1——只拦文件拖放、官方已消费与文本链接不碰）+ **桌宠资产链完整性闸门**（frames 引用齐全 / 再生源在位 / 无孤儿派生，故障注入四分支自证）+ **patch verify ×9**（9 件在役本体补丁，名单见 `dsh-miasaki-desktop/patches/`；2026-10-17 起含上游社区插件 `dsh-browser-playwright` 的适配补丁，`dsh-cordis-host-runner` 已退役）＋ `plugins/dsh-model-probe` 语法 3 项 + 探测判定表 20 例 + settings 读取双轨 12 例 + `plugins/dsh-free-model-pool` 语法 2 项 + settings-read 10 例 + routes 5 例 + **`plugins/dsh-session-log-move` 语法 2 项 + 槽声明契约 4 例（2026-09-26 新增，合计 33 项）** + **主题来源优先级闸门**（8 例：`__MIA_THEME__` > URL > localStorage > pure，含"非壳环境不报错"与"localStorage 抛异常不崩"两条边界——W0-T0.1）+ **hash 字段级读写闸门**（8 例：精确增删不误伤并发字段 / 保真 `%20` 原始编码 / seq 覆盖保护——W0-T0.2）+ **桌面契约 v1 闸门**（15 例：子 frame 只给空壳 / 能力表与暴露面一致 / 只读纪律不得开 hash 写通道 / **v1.1 写能力**：theme.set 与 window.controls 只派发内部事件、白名单拒绝、人话名不透 `min`/`max`、寄生侧监听静态断言——W1）+ **窗口底色回传闸门**（10 例：半透明底合成到不透明 / 拿不到不透明底即如实放弃不猜色——W4.3）+ **渲染层 console 旁路闸门**（12 例：只旁路不改原生调用 / 只顶层 frame / 环形上限 50 条 / ResizeObserver 调度噪声与红条同判据过滤——W2 收尾）+ **hash 同步判重闸门**（7 例：目标 hash 与当前逐字节一致时一次 `replaceState` 都不发 / 任何真字段变化必须照写 / 心跳同值重发不写入 / `force` 重算 diag 落地 / 判重不得退化成「永不写」——2026-09-26「一直在刷新」修复 P3）+ cargo test **306 例**（2026-10-19 实测；下方括号内明细为历史累计口径，以实测总数为准）（launcher 图标 6 + 桌宠状态机与持久化 16 + 启动链 pulse stale / backend backoff / netstat 解析 6 + 隐藏态主题头像悬浮球 `dot.rs` 7 + **W2 新增**：diag 诊断格式化与 10 份轮转 / 看门狗状态机 / panic hook 12 + recovery sanitizeProfile 备份与中止 / 分级停机状态机 11 + Job 参数与真机 `KILL_ON_JOB_CLOSE` / hex 解析 3 ＋ **2026-09-26 新增**：帧签名剔除心跳（`fragment_signature` 对仅 `petts` 变化的判别，含 8 类真变化不得被吞与 `pettool`/`petkey` 不误伤）1） + **部署脚本自宿主防护源码契约**（2026-10-17 新增：祖先链 ∩ 占用实例 ⇒ 拦截先于 Stop-Process；`-ProbeOnly` 诊断） | PASS（MSVC 环境）※ |
@@ -280,10 +281,11 @@ desktop **45** / ssh 31 / **dual-model 16** / appearance 18 / **usage 7** / **fr
 | usage | 7 | DSH web 插件 `dsh-token-monitor`（第八线，2026-09-26 由 desktop 线迁出）：`lib/index.js` 与 `scripts/dedupe-usage-ledger.mjs` 语法闸门 + client bundle 装载契约自检（把 client.js 当脚本真实执行并喂 react stub，能抓出「CSS 模板字符串被反引号提前闭合」那类整包加载失败） | PASS |
 | repo | **7** | **仓库级治理闸门**（2026-09-26 新增，跨九线生效、不属于任何单线）：**`silent-guards`** —— 守卫必须显式失败（R1 静默跳过守卫 / R2 构建链静默吞错 / R3 静默回退读取 / R4 声明清单缺口；存量 **57 类**冻结在 `scripts/silent-guard-baseline.json`，**新增即失败**，`// guard-ok: <理由>` 可就地豁免）+ **`doc-versions`** —— 根 README 的版本台账与九线 `package.json` 逐字一致 + **`message-sources`**（**2026-09-27 新增**）—— 会话消息的 `source.kind` 不得用 DSH 0.1.7 起退役的 v3 写法（`{ kind: "plugin", … }` ⇒ v4 准入硬拒 ⇒ 整轮运行失败）：扫仓库内源码 **215 文件** + 本机已装插件 **13309 文件 / 7 个 profile**（CI 无 `~/.dsh` 时**显式打印跳过**）；脚本内置自证（正例必命中 / 反例必不误报），故障注入实测 `exit 1` 并点名文件:行，豁免 `// source-ok: <理由>` + **`style`**（**2026-09-30 新增**）—— 入库文本的**文件形态**（LF / 无 BOM / 末行换行）与**公开仓库脱敏**（`C:\Users\<真名>\…` 绝对路径；`<…>`/`%…%`/`…` 占位放行）：两条都是**成文但此前无闸门**的纪律（`.editorconfig`/`.gitattributes` 写着形态约定、脱敏是 2026-09-29 起的公开仓库要求）。存量 **54 处**（BOM 10 / CRLF 17 / 末行无换行 27）冻结在 `scripts/style-baseline.json`（BOM 多为 PowerShell 写回产物、CRLF 是文档记明「不批量转换」的历史文件、末行无换行多为逐字节校验的补丁基线），**脱敏类刻意无基线**（用户名泄漏不该有「存量」）：路径形态（`C:\Users\<段>` 必须是占位）**永远生效**，裸词形态的词表来自 **`_refs/identity-terms.txt`（本地不入库，CI 缺席时显式打印跳过）**；脚本内置自证（四类必命中 + 占位不误报 + 裸词大小写敏感），故障注入实测 `exit 1` 并点名文件 | PASS |
 
-> ※ **本表口径（2026-10-19 订正）**：**项数列**已对齐当前全量基线（**189 项 / 十类全 PASS**，见 §3.0 顶部；
-> desktop **43** = 2026-10-19 R20-c 重做退役 halo 产物闸门后的口径，此前 44）；
+> ※ **本表口径（2026-11-15 订正）**：**项数列**以 §1 顶部当前全量基线为准（**200 项 / 十类全 PASS**）；
+> 本表「项数」列里的 desktop **43** / sidebar **13** 等是**建表历史快照**（当时 desktop 43 = R20-c 退役 halo 产物闸门后、
+> 此前 44；sidebar 13 = 审查 tab 在役）。**当前为 desktop 46 / sidebar 10**（2026-11-15 实跑）。
 > **「内容」列**是 2026-09-26/27 时点写下的闸门详述，其内的用例数与文件数**不再逐项同步**
-> （例：sidebar 当时 8 个测试文件 62 例，现为 11 个测试文件 104 例）——逐项最新清单以
+> （例：sidebar 当时 8 个测试文件 62 例，现为 8 个测试文件 85 例）——逐项最新清单以
 > [`scripts/verify-all.mjs`](../../scripts/verify-all.mjs) 与各线 `CHANGELOG.md` 为准。
 
 > ※ **desktop 的 `cargo test` 项在非 MSVC 环境是环境假阴性**（2026-09-11 实测）：Git Bash 的 `PATH` 中
@@ -321,7 +323,7 @@ desktop **45** / ssh 31 / **dual-model 16** / appearance 18 / **usage 7** / **fr
 | 检查项 | 步骤 | 通过判据 |
 |---|---|---|
 | 安装 | `dsh plugin --profile web add link:<线目录>` | profile 出现该包 |
-| host 半生效 | 重启 `dsh web` | `GET /sidebar/api/health` 返回当前 `version`（sidebar 现为 `0.10.0-miasaki.0`） |
+| host 半生效 | 重启 `dsh web` | `GET /sidebar/api/health` 返回当前 `version`（sidebar 现为 `0.11.0`） |
 | client 半生效 | 重启 host **后**刷新页面 | 会话头 / 标题栏出现按钮 |
 | 停用可恢复 | 移除插件 → 重启 host | DSH 原生界面无残留（右栏推挤复位、会话头按钮消失） |
 | 运行时补丁在位（5 个） | 对 `dsh-miasaki-desktop/patches/*/patch.mjs` 逐个 `node … status`（settings-models / conversation / trajectory / chat / cordis-host-runner） | 输出 `patched`；**DSH 升级后变 `unknown` 即需按该目录 README 重打**；trajectory 与 chat 两个计时补丁**必须一起重打**（同一个 `firstTokenTime` 的两处显示）；cordis-host-runner 是唯一作用于 **host 侧 Node 包**的补丁，改完必须**重启 host**（其余四个作用于浏览器 bundle，刷新页面即生效） |
@@ -340,7 +342,7 @@ desktop **45** / ssh 31 / **dual-model 16** / appearance 18 / **usage 7** / **fr
 > **sidebar cwd 守卫自检**（2026-09-08 修复后应保持，重启 host 即可用 curl 复验）：
 > `curl -s -X POST -H "content-type: application/json" -d '{"shell":"cmd","cwd":"relative"}' http://127.0.0.1:3080/sidebar/api/terminal/open`
 > 应返回 **400**「需要工作区的绝对路径」——修复前该请求返回 404（相对路径被 resolve 到 host 进程 cwd）。
-> 自动化覆盖见 `dsh-miasaki-sidebar/test/api-routing.test.js`（**12 项**，走真实 HTTP；2026-10-05 实测 `node dsh-miasaki-sidebar/test/api-routing.test.js` → tests 12 / pass 12）。
+> 自动化覆盖见 `dsh-miasaki-sidebar/test/api-routing.test.js`（**9 项**，走真实 HTTP；2026-11-15 实测 `node dsh-miasaki-sidebar/test/api-routing.test.js` → tests 9 / pass 9；含「已退役 review 路由必须 404」的防回潮用例）。
 
 ## 3. L3：实机冒烟
 
@@ -352,8 +354,14 @@ desktop **45** / ssh 31 / **dual-model 16** / appearance 18 / **usage 7** / **fr
 >
 > **勾选口径**：验完一项把 `- [ ]` 改成 `- [x]`，行尾补日期与一句结论（可指向截图/证据路径）。
 > 判据正文在各 §（括号内标注），本节只做登记、不重复判据。
-> **E 组行序**：E 项按**新增倒序**排列（E58 → E57 → E56 → E55 → E54 → E53 → E52 → E51 → E50 → E49 → E48 → E47 → E46 → E45 → E44 → E43 → E42 → E41 → … → E34 → E35 → … → E29 → E22 …），
-> **不是编号升序**；编号本身连续无缺口（E1–E58 全在、无重号）。
+> **E 组行序**：E 项按**新增倒序**排列（E61 → E60 → E59 → E58 → E57 → E56 → E55 → E54 → E53 → E52 → E51 → E50 → E49 → E48 → E47 → E46 → E45 → E44 → E43 → E42 → E41 → … → E34 → E35 → … → E29 → E22 …），
+> **不是编号升序**；编号本身连续无缺口（E1–E61 全在、无重号）。
+>
+> **2026-11-15 新增 1 项（E61 第三方浏览器 / Computer Use 实机操作验证，分母 157 → 158）** —— 第一段升级记录里两项「下批遗留」（browser-playwright 的浏览器操作、computer-use 的实机桌面操作）从口头待办提升为可勾选台账项。**机器可验部分已过**（补丁重打后启动 stderr 为空 ⇒ 双世界适配生效），但「真的能操作浏览器 / 桌面」只能在实机上验，故单列。判据正文在 E61 行内。
+>
+> **2026-11-15 新增 1 项（E60 第二段：模型连通性测试区（官方模型页 footer）+ dual-model 会话级切换，分母 156 → 157）** —— 用户「第二段」后拍板「B + 独立插件」。① `dsh-model-probe` 新增 client 半：注册官方预留的 **`settings.models.footer`** 扩展区（列 provider×model、逐行/全部测试、六分类结果；**首次实现曾误用 `settings.section` 另开一栏，用户点名后当日改为 footer 扩展区**），**不改官方文件 ⇒ 免疫后续 DSH 升级**，取代退役的 settings-models 补丁功能；host 新增 `GET /model-probe-api/models` 枚举；② dual-model 改为**会话级手动切换**（`POST /dual-model/api/switch` → 官方 `agent.model.select`），旧的 `agent/request` 自动改路由在 0.2.2 会抛错故退役。**机器可验部分已过**：dual-model 单测 60 例、model-probe 新增 6 例、miasaki 实机 93 client entries + `/models` 返回 58 个模型 + 探测两路径分类正确。判据正文在 E60 行内。
+>
+> **2026-11-15 新增 1 项（E59 DSH 0.2.2-rc.3 升级 + 适配，分母 155 → 156）** —— 用户「查看官方仓库，准备适配更新DSH本体」后确认执行第一段。**跨 5 个发布**（alpha.2→rc.3）的大版本：305→338 包、**client 产物首次 minified**（chat 13,374 行→19）；补丁 **11 目标/10 件在册全 patched**（2 零适配 = attachment CSS + dual-model host 侧；6 件改写锚点 = chat/trajectory/workspace/brand-official/conversation/sidebar；sidebar 5→4 条编辑（官方已自带 portal:drawer）；**settings-models 退役**）；profile 迁移（删 agent-team-profile、tool-worktree→forge-bundle、subagent-claude-code 钉 0.2.2-rc.3、tool-browser 豁免重授）+ preset 模板 4 处修复（workflow-ptc / list-agents 移除 / modelSelection+modelDiscovery / interrupt:false）。**机器可验部分已过**：全量 **201 项十类 PASS**（desktop 44）、web **86 client entry** / miasaki **92 client entry** + boot payload `release=0.2.2-rc.3 commit=6b729fe`、miasaki 窗口 `Miasaki · DSH`；**第三方插件**：browser-playwright / tool-browser 经本仓补丁的双世界适配（`typeof settings.register` 判老路，否则走 `configure(auto:false)`）在补丁重打后**正常激活**（第二段启动 stderr 为空）—— 第一段记录里的「不兼容」是补丁重打前的中间状态，已订正；浏览器操作待实机（单列 E61）。规划与三路审计见 `_refs/internal-plans/dsh-0.2.2-rc3-upgrade-plan-2026-11-15.md`、`_refs/audit-0.2.2/`（规划类不入库）。
 >
 > **2026-11-06 新增 1 项（E58 Fleet unknown 权限实际只读降级，分母 154 → 155）** —— 用户点名修复“权限降级只是告警”。代码与隔离夹具已验：unknown 有登记参数时注入 `permission_flags.readonly`，参数缺失/非法或 `cmd:` 裸命令 exit 2，已校准路径不变；真实 CLI 的只读拒写与 Pi/Mimo/DSH 拒绝效果仍需实机，见 E58 行。
 >
@@ -578,14 +586,13 @@ desktop **45** / ssh 31 / **dual-model 16** / appearance 18 / **usage 7** / **fr
 > A1–A4（可代跑：围栏 403 / 能力目录 / 图片归属 / 控件注册）与 B1–B4（需人眼）两张；**以本节为勾选口径**，
 > 清单作为「谁能代跑」的分工参考。B3 是本线「绝不静默降级」硬契约的实机判据（2026-09-29 准入修复后仍未闭环）。
 
-**C. Sidebar（§3.4，v0.7.0–v0.10.0 四版积压）**
+**C. Sidebar（§3.4，v0.7.0–v0.11.0 五版积压）**
 
-- [x] C1 插件加载 + 入口胶囊：`GET /sidebar/api/health` 返回现行版本；引导页出现「审查」与「辅助对话」**两个**胶囊 —— **2026-10-08 日常使用确认**
-      （**口径订正 2026-09-29**：原文写「一个」，那是 2026-09-28 M2.1 落地**之前**的状态，与 §3.4 的两胶囊判据冲突 —— 照原文验会误判）
-- [x] C2 审查 tab：四视图切换即拉取、目录分组统计 = 组内求和、点名往返持久化、单文件 diff 行级展开 —— 2026-10-12 日常使用确认
-- [ ] C3 审查视图持久化：切到「上一轮更改」→ 关 tab / 刷新 → 重开仍是该视图
+- [x] C1 插件加载 + 入口胶囊：`GET /sidebar/api/health` 返回现行版本；引导页出现「**辅助对话**」**一个**胶囊（**2026-11-15 起**：审查退役后只剩它；2026-09-28 前为「审查 / 终端」两个，之后为「审查 / 辅助对话」两个） —— **2026-10-08 日常使用确认**（一个胶囊的形态待重启 miasaki 后端后复核）
+- [ ] C2 **官方改动审阅接替（2026-11-15 改判据）**：自研审查退役后，改动对比走官方 `changes-review` —— 会话末尾改动文件卡片点**文件行** ⇒ 右栏出该轮的官方审阅 tab（按文件切换对比、左右分栏 / 自动换行、二进制与超限提示）。原「四视图 / 目录分组 / 点名」判据作废（**2026-10-12 历史确认**）
+- [ ] C3 **官方审阅入口可达性**：同一张改动卡片的另一行点开的是同一个官方审阅 tab（同一 Session + 事件序号），换文件只切换选中文件；关 tab / 刷新后官方不再恢复（官方不持久化该 tab 参数，属预期）
 - [x] C4 底部终端面板：Ctrl+` 唤起、多标签多开、cwd 跟随当前会话、刷新后存活会话恢复为可见标签 —— **2026-10-08 日常使用确认**
-- [ ] C5 共存与门：canvas 全屏 overlay 盖住右栏为预期；切窗口 60s+ 回来不因隐藏期 TTL 重复拉取
+- [ ] C5 共存与门：canvas 全屏 overlay 盖住右栏为预期；切到别的窗口再回来，辅助对话仍绑定同一条侧线（窗口可见性门只停活订阅，不重置侧线身份）
 - [x] C6 **辅助对话 tab（M2.1）**：点「辅助对话」胶囊 → 右栏出 tab（页型，同格去重）；点「新建侧线」→ fork 出侧线，面板里渲染官方 embedded 会话 + 原生 composer；侧线头显示「主会话：<标题>」与提示条「说『继续』等于接着做主线未完成的活」 —— **2026-10-08 日常使用确认**
       （**口径订正 2026-09-30**：原文写「面板里渲染出主会话继承来的历史」，那是继承段折叠**之前**的形态；自 C12 起继承段默认不画 —— 照原文验会把「干净」误判成缺陷。模型侧仍继承全文，见 C7）
 - [x] C7 **侧线不打断主任务（M2.1 核心）**：主会话**正在跑**时点「新建侧线」→ 侧线立刻可用、**主会话继续跑完不中断**；侧线继承的历史**止于上一个已完成轮次**；反例：主会话首轮运行中（0 个完成轮次）→ 出人话引导「先让主会话跑完一轮」，不是宿主错误串 —— **2026-10-08 日常使用确认**
@@ -670,6 +677,9 @@ desktop **45** / ssh 31 / **dual-model 16** / appearance 18 / **usage 7** / **fr
 - [ ] E50 **Fleet P2-D 定时任务 + Schedule tab（2026-10-21 新增；无需重编壳 —— Operator 配 OS 触发器后生效）**：判据 —— ① **契约与幂等（核心）**：`state/schedules.json` 合法（version=1 / id 形态 / interval ≥ 60 / next_fire_at ISO / task 必填）；`node workers/scheduler/enqueue-due.mjs --now <到期时刻>` ⇒ 生成 queued 任务（brief 落盘）并推进 next_fire_at；**同一 now 再跑不新增任务**（任务行 + schedules 同超步）；② **不雪崩**：错过多个窗口只补一次（next = 实际触发 + interval）；③ **失败不留孤儿**：applier 失败时 brief 回滚、不直写总线；④ **UI**：DSH Fleet tab Schedule section 显示 id/title/assignee/interval/next/已到期；`GET /api/schedules` 200、跨站 403；⑤ **工程**：`node ../scripts/verify-all.mjs fleet` **29/29**、fleet 单测 **289 例**、`validate-bus` 37 文件 0 错误；⑥ **反向**：坏 schedules（interval=5）⇒ `--check` exit 1 并点名；修好恢复。
 - [ ] E49 **Fleet P2-C UI 信息架构收敛（2026-10-21 新增；无需重编壳 —— 刷新 DSH 会话视图即生效）**：判据 —— ① **五 tab 可见（核心）**：DSH 会话视图 tab「Fleet」打开后出现「概览 / Agents / Tasks / Verifiers / Events」五个 section 按钮；激活态可区分；**没有 Schedule 假入口**；内容区可滚动、主题跟随三主题；② **概览完整**：统计 6 卡 + 判定层四卡 + 「模型来源与漂移（P0-B）」卡（match/replaced/missing/unknown + 适配器数；数据来自 `/api/drift`）；某一端点不可用只让该卡显示可读错误，**不整页白屏**；③ **各 section 数据正确**：Agents 卡片显示 kind/model 来源与开关；Tasks 显示可派/受阻/终态 + 当前执行；Verifiers 显示覆盖与 drift；Events 显示事件尾部；④ **不变式**：数据全走 `/dsh-fleet/api/*` 同源代理、跨站 403 不变、无 iframe / 无 window.open、样式仅 `--dsw-*` 令牌；⑤ **工程**：client 契约 **7 例** + host **10 例**、`verify-all fleet` **28/28**、fleet 单测 **280 例**；⑥ **反向**：停掉 fleet-monitor ⇒ Fleet tab 显示可读错误与重试（不白屏），重启后恢复。
 - [ ] E48 **Fleet P2-B observed.json 派生分离（2026-10-21 新增；无需重编壳 —— 改 fleet 线存档/消费方，重跑扫描器即生效）**：判据 —— ① **拆分正确（核心）**：8 个活动 agent 的 `manifest.json` **只含 Operator 字段**（无 `cli`/`kind`/`present`/`model_info`/`permissions` 等发现事实）；`observed.json` 含 `schema_version/agent_id/observed_at/present/kind/cli/capability_boundary/model_info/preflight`；`node workers/validate-bus.mjs` 36 文件 0 错误；② **消费方口径统一**：`agent-pick --need coding --kind coding-agent` 正常出候选（kind 来自 observed）；`verifier-pick --check` 仍报 5 个显式模型；fleet-monitor `/api/fleet` 的 kind/model_info 正常（合并视图）；③ **派单不受影响**：`dispatch-gate` **43 例**全绿；`dispatch-task.ps1 -CheckOnly` 在当前真实档案上可跑（Read-AgentFacts 合并）；④ **兼容窗口可验证**：临时移走某 agent 的 `observed.json` ⇒ 该档案按 manifest 回退（`_facts_source=manifest-only`）；若 manifest 也没有 cli ⇒ `validate-bus` 显式失败（不静默接受半档案）；⑤ **工程**：`node ../scripts/verify-all.mjs fleet` **28/28**、fleet 单测 **280 例**、静态全量 **196 项**；⑥ **反向**：把某 observed 的 kind 改成 `robot` ⇒ `validate-bus` exit 1 并点名；改回恢复。
+- [ ] E61 **第三方浏览器 / Computer Use 实机操作验证（2026-11-15 新增；**无需重编壳**；来源 —— 第一段升级记录里「browser-playwright 浏览器操作待实机」与「computer-use 实机桌面操作待验」两项下批遗留）**：判据 —— ① **browser-playwright（核心）**：在 DSH 会话里让 agent 做一次真实浏览器操作（打开一个页面 / 取标题 / 截图），工具调用正常返回、页面无 `settings.register` 类报错；`dsh` 启动 stderr 零 warning（第一段已验「补丁重打后 stderr 为空」，此处作为回归判据）；② **tool-browser**：`@yeesy369/dsh-tool-browser@0.7.0`（miasaki / web 两 profile 的 exact-version exemption 已重授到 `0.2.2-rc.3`）可正常列出工具并完成一次抓取；启动日志无 `incompatible-version`；③ **computer-use**：桌宠 v4 能力底座的 GUI 工具在实机上完成一次窗口聚焦 / 点击（插件为自包含 vendored CUA，预计零改 —— 若失败先归因环境而非补丁）；④ **工程**：`node scripts/verify-all.mjs` 200 项十类全 PASS、`node scripts/patch-live-audit.mjs` 11 目标 / 10 件在册全 patched；⑤ **反向（最该验）**：对 `patches/dsh-browser-playwright/` 跑 `patch.mjs revert` 还原官方上游原版 ⇒ 重启后该插件不激活并报 `TypeError: settings.register is not a function`（证明双世界补丁是必需而非装饰）；恢复 `apply` 后回到 ① 的正常态。
+- [ ] E60 **第二段：模型连通性测试区（官方「模型」页底部扩展）+ dual-model 会话级切换（2026-11-15 新增；**无需重编壳 / 无需改内核**；用户「第二段」→ 拍板「B + 独立插件」；**同日订正：首次实现误开独立设置栏，用户点名后改为官方 `settings.models.footer` 扩展区，设置里不再多一栏**）**：判据 —— ① **模型连通性测试区（核心）**：打开「设置 → 模型」→ 在供应商列表与「添加」控件**之后**出现「连通性测试」区域（不是设置导航里的新一栏）→ 页面不白屏；顶部「全部测试」+ 每行「测试」可用；列表按 provider 分组、显示模型名/ID/看图徽标；结果按六分类展示（可用/鉴权失败/模型不存在/额度不足/限流/超时/无法连接/请求无效/服务端错误/不支持的协议/缺少密钥/缺少端点），带延迟毫秒；已测计数随测试更新；空清单（未配置平台）与读取失败（可重试）两态各自显式；② **dual-model 会话级切换（核心）**：输入框右下角「双模型」面板 → 「本会话使用」两个按钮；点「辅助模型」后面板状态行显示「本会话使用「X」：可直接发图」，点「主模型」切回；**切换后主模型不支持图片时仍能成功发图**（辅助模型处理）；切换不产生 `[model changed]` 之类的额外对话消息（方案 B 契约）；③ **回归**：`node scripts/verify-all.mjs` 全量 PASS（desktop 项 +2：`plugins/dsh-model-probe/client.js` 语法、`test/models.test.js` 6 例）；`/model-probe-api/models` 返回与「设置 → 模型」同源的模型清单（带会话 cookie，裸请求 401 属预期）；④ **不影响面**：官方「模型」设置页原有内容保持 0.2.2 原样（旧补丁的「测试连通性」按钮已退役，测试入口只出现在 footer 区）；设置导航不新增「模型连通性」栏；其余九线页面正常。
+- [ ] E59 **DSH 0.2.2-rc.3 升级 + 适配（2026-11-15 新增；**无需重编壳** —— 壳 Rust 零改动：`--profile` / `--no-open` / 3080 / stdout token 契约 / 应用层就绪判据 / 版本闸门 `[0.1.7,0.3.0)` 全部照旧；用户「查看官方仓库，准备适配更新DSH本体」）**：判据 —— ① **内核与补丁**：`dsh --version` = **`0.2.2-rc.3`**；`node scripts/patch-live-audit.mjs` ⇒ **11 目标 / 10 件在册全 patched、0 未生效、0 未安装**（已退役 2 件：settings-models、dsh-cordis-host-runner）；9 件补丁 `patch.mjs status` 均为 patched，目标文件 = 0.2.2 官方原版（`BASELINE_DSH_VERSION` 均为 `0.2.2-rc.3`、无陈旧 `.dsh-bak`）；② **全量回归**：升级当批 `node scripts/verify-all.mjs` ⇒ **201 项 / 十类全 PASS**（sidebar 13 / canvas 15 / fleet 34 / desktop **44** / ssh 31 / dual-model 16 / appearance 18 / usage 7 / free-model 16 / repo 7；desktop 45→44 是 settings-models 退役项下线）；**本批 + 第二段（E60）+ 审查退役全部合入后为 200 项**（sidebar **10** / desktop **46**：审查退役 −3、model-probe 新增 +2，2026-11-15 实跑）；③ **web 端**（`dsh --profile web --no-open`）：8s 就绪、页面 HTTP 200、boot payload `release=0.2.2-rc.3 commit=6b729fe`、**86 个 client entry**、七条 miasaki 线在 entries；④ **miasaki 桌面端**（系统目录 `C:\ProgramData\MiasakiApp\Miasaki.exe`）：窗口 **`Miasaki · DSH`** + 桌宠窗口、后端 `node … bin.js --profile miasaki --no-open`、3080 监听、页面 HTTP 200、boot payload `release=0.2.2-rc.3`、**92 个 client entry**（九线 + 桌宠 + session-log-move + our-free-model 全 LOADED）、`server.log` 零 incompatible/denied（**零 warning**：第一段曾记录的 browser-playwright `settings.register` 报错是补丁重打前的中间状态；补丁的双世界分支适配后启动干净，**浏览器实际操作实机验证单列 E61**）；⑤ **实机 UI 走查（归用户）**：**A 设置页**（模型设置页已恢复官方原样 —— 旧补丁的「测试连通性」按钮已不存在，属预期；免费模型/外观/桌宠设置栏正常）、**B 侧边栏 Tooltip portal**（4 处：会话头两个 leading 按钮、面板行、展开态新会话 pill；`sidebar-toggle` 已由官方自带 `portal:drawer`）、**C 首 token 计时**（消息气泡 TTFT 与轨迹页计时面板在刷新/重开后仍显示）、**D 品牌字标**（DSH 字标 + MIASAKI 黑胶囊）、**E 会话头窄宽溢出**（多按钮时横向滚动 + 后台任务弹层不被裁剪）、**F 工作区侧线隐藏**（辅助对话不进官方会话列表）、**G dual-model 会话级切换**（面板「本会话使用」切到辅助模型 → 发图成功；切换不产生额外对话消息 —— 方案 B，原「按图自动路由」已退役，判据见 E60）、**H 终端/用量/画布/SSH 页面**（终端底部面板、用量 Tab、会话布、SSH 入口）。
 - [ ] E58 **Fleet unknown 权限实际只读降级（2026-11-06 新增；无需重编壳 —— 只改 fleet 派单脚本/测试/文档，下次派单即生效；用户点名「修复 Fleet 权限降级逻辑」）**：判据 —— ① **unknown 有真实只读参数（核心）**：档案 `permissions.mode=unknown` 且 `invoke_contract.permission_flags.readonly` 为非空字符串数组时，`dispatch-task.ps1 -CheckOnly` exit 0，`-ShowCommand` 的最终 argv 末尾实际含完整参数序列；模板已含序列时不得重复。② **无可靠约束 fail-closed**：`readonly` 缺失/空数组/含空白或非字符串，或 unknown 任务使用 `cmd:` 裸命令 ⇒ `-CheckOnly` 与 `-ShowCommand` 均 exit 2；拒绝前不得执行 CLI、不得写 `task.started`。③ **已校准路径不变**：claude `permissions.mode=read-only + calibration=verified` 不因本修复新增参数或拒绝；workspace-write/danger-full-access 仅在有写证据时走原路径。④ **真实 CLI 边界**：`--permission-mode plan` 是否真的拒绝 Edit/Write/Bash 仍需首跑行为证据，不能以参数出现冒充 OS 沙箱；Pi/Mimo/DSH 当前未登记只读参数，预期从旧「告警后派单」转为拒绝，恢复需校准或补真实 CLI 参数。⑤ **工程**：`node ../scripts/verify-all.mjs fleet` **34/34**、fleet 单测 **330 例**（dispatch-gate 49；夹具覆盖注入、非法参数、裸命令、模板去重、真实 worker argv）、派单接线 **56 项**；⑥ **反向**：删掉夹具 `permission_flags.readonly` 或追加 `cmd:` 裸命令 ⇒ 两个入口必须同时转 exit 2；把参数重新补回 ⇒ 放行且 argv 预览恢复只读序列。
 - [ ] E57 **DSH 0.2.1-rc.5 升级 + 九线插件适配（2026-11-01 新增；**无需重编壳** —— rc.5 对壳零改动：`--profile` / `--no-open` / 3080 / 应用层就绪判据 / token 行全部原样，`dsh` CLI 与 `dsh-web-app` 产物与 rc.3 逐字节相同；用户「看看你的官方仓库，准备升级miasaki桌面端」）**：判据 —— ① **内核与补丁（核心）**：`dsh --version` = **`0.2.1-rc.5`**（npm `latest`/`next` 双指）；`node scripts/patch-live-audit.mjs` ⇒ **12 目标 / 11 件在册全 patched、0 未生效、0 未安装**（`dsh-cordis-host-runner` 退役不计）；9 件官方补丁 `patch.mjs status` 均为 patched（3 件 baseline 已重建：chat / conversation / **sidebar —— 等长变更，判据必须是 SHA-256**）；**升级后首检**：9 个补丁目标文件 SHA 等于 rc.5 官方原版、**无陈旧 `.dsh-bak` 残留**；② **全量回归**：`node scripts/verify-all.mjs` ⇒ **200 项 / 十类全 PASS**（sidebar 13 / canvas 15 / fleet 32 / desktop 45 / ssh 31 / dual-model 16 / appearance 18 / usage 7 / free-model 16 / repo 7）；③ **web 端**：`dsh --profile web --no-open` ⇒ 页面 HTTP 200、boot payload `release=0.2.1-rc.5`、**81 个 client entry**、七条 miasaki 线 + browser-playwright 全在、**零 skip**（tool-browser / model-probe 为 host-only、不入 client entry，属预期）；④ **miasaki 桌面端**：**系统目录** `C:\ProgramData\MiasakiApp\Miasaki.exe` 启动 ⇒ 窗口标题 `Miasaki · DSH`（**不得**是「Miasaki · 启动失败」）、后端 `node … bin.js --profile miasaki --no-open`、3080 监听、页面 HTTP 200、boot payload `release=0.2.1-rc.5`、**86 个 client entry**（九线 + 桌宠 + session-log-move + browser-playwright 全 LOADED）、`server.log` 零 incompatible/denied、`pet.log` 桌宠 Idle + 页面加载正常；⑤ **实机 UI 走查（归用户）**：**A1–A3 思考块**（纯 signature 整行不渲染 / 展开不含 signature 包裹 / 三主题配色不变）、**B1–B3 View tab**（「用量」/`Fleet` 无 tooltip / More 文案固定「更多会话视图」/ 四入口可达）、**C1–C3 第三方**（subagent 子代理可用 / tool-browser 无 `incompatible-version` / openviking MCP resources）、**D1–D2 壳**（启动-重启-退出三链 / 后端版本自证）、设置页 / 右栏 / 会话布 / SSH / 用量 / 桌宠交互；⑥ **反向（最该验）**：① 把 `dsh-client-ui-sidebar/lib/client.js` 从 `.dsh-bak` 还原 ⇒ `patch.mjs status` 报 `original`（证明 status 读活文件），重新 `apply` 恢复；② 用一段只含 `<signature>…</signature>` 的推理内容 ⇒ 会话流中**不出现**思考折叠行（rc.5 新行为），正文正常 —— 这是本轮唯一「会被用户看见」的变化。
 - [ ] E56 **DSH 0.2.1-rc.3 升级 + 九线插件适配（2026-10-25 新增；**无需重编壳** —— rc.3 对壳零改动：`--profile` / `--no-open` / 3080 / 应用层就绪判据 / token 行全部原样；用户「按规划设计更新miasaki桌面端dsh本体并进行插件适配吧」）**：判据 —— ① **内核与补丁（核心）**：`dsh --version` = **`0.2.1-rc.3`**；`node scripts/patch-live-audit.mjs` ⇒ **12 目标 / 11 件在册全 patched、0 未生效、0 未安装**（`dsh-cordis-host-runner` 退役不计）；9 件官方补丁 `patch.mjs status` 均为 patched（3 件 baseline 已重建：conversation / sidebar / workspace）；② **全量回归**：`node scripts/verify-all.mjs` ⇒ **200 项 / 十类全 PASS**（sidebar 13 / canvas 15 / fleet 32 / desktop 45 / ssh 31 / dual-model 16 / appearance 18 / usage 7 / free-model 16 / repo 7）；③ **web 端**：`dsh web --no-open` ⇒ 页面 HTTP 200、九线插件特征齐全、启动日志**零 skip**（tool-browser 豁免重授后）；④ **miasaki 桌面端**：**系统目录** `C:\ProgramData\MiasakiApp\Miasaki.exe` 启动 ⇒ 窗口标题 `Miasaki · DSH`（**不得**是「Miasaki · 启动失败」）、后端 `node … bin.js --profile miasaki --no-open`、3080 监听、页面 HTTP 200、12 个插件特征命中（appearance / canvas / sidebar / ssh / dual-model / free-model / token-monitor / fleet-panel / pet-panel / session-log-move / browser-playwright / our-free-model）、`server.log` 零 skip、`pet.log` 桌宠 Idle + 页面加载正常；⑤ **实机 UI 走查（归用户）**：设置页（模型 / 外观 / 桌宠面板 / 免费模型）/ 右栏（审查 + 辅助对话）/ 会话布 / SSH 双入口 / 用量 Tab（窄窗可能折进「更多会话视图」，rc.3 新增宽度预算，属预期）/ 新会话复用空白 Session（草稿回来）/ 桌宠交互；⑥ **反向（最该验）**：把 `dsh-client-ui-conversation/lib/client.js` 从 `.dsh-bak` 还原 ⇒ `patch.mjs status` 报 `original`（证明 status 读的是活文件）；重新 `apply` 即恢复 patched。
@@ -877,14 +887,14 @@ desktop **45** / ssh 31 / **dual-model 16** / appearance 18 / **usage 7** / **fr
 ### 3.4 Sidebar（官方右栏 tab 类型 + 底部内嵌终端）
 
 > 自研壳已退役（2026-09-10 停用 / 2026-09-11 代码删除），面板的**开合、宽度、分栏、全屏、标签栏、
-> 引导页全部由官方框架负责**。本线右栏只提供「审查」一个 tab 类型及其正文（**2026-09-25 起**：
-> 右栏终端退役——官方右栏已内置终端，本项目沿用官方策略不再自建）；内嵌终端（多标签）收敛为
-> **底部面板**单形态，由标题栏终端按钮 / Ctrl+` 唤起。
+> 引导页全部由官方框架负责**。本线右栏只提供「**辅助对话**」一个 tab 类型及其正文（**2026-11-15 起**：
+> 审查 tab 退役——官方 `changes-review` 接管改动对比；终端 tab 则早在 2026-09-25 退役，官方右栏已内置终端）；
+> 内嵌终端（多标签）收敛为**底部面板**单形态，由标题栏终端按钮 / Ctrl+` 唤起。
 
 | 检查项 | 通过判据 |
 |---|---|
-| 插件加载 | 重启 host 后 `GET /sidebar/api/health` 返回当前版本（现为 `0.10.0-miasaki.0`） |
-| 入口胶囊 | 官方 tab 条的「添加控件」→ 引导页出现「审查」「**辅助对话**」**两个**胶囊（2026-09-25 前为「审查」「终端」两个，2026-09-28 起终端位置由辅助对话接替）；**引导页空白 = `guide` 条目契约坏了**（文本字段必须是函数，见 CHANGELOG 2026-09-10） |
+| 插件加载 | 重启 host 后 `GET /sidebar/api/health` 返回当前版本（现为 `0.11.0`） |
+| 入口胶囊 | 官方 tab 条的「添加控件」→ 引导页出现「**辅助对话**」**一个**胶囊（2026-11-15 审查退役后；此前为「审查 / 辅助对话」两个）；**引导页空白 = `guide` 条目契约坏了**（文本字段必须是函数，见 CHANGELOG 2026-09-10） |
 | **辅助对话 tab（M2.1，2026-09-28）** | 点「辅助对话」胶囊 → 右栏出 tab（页型，同格去重）；点「新建侧线」→ fork 出侧线，面板渲染官方 embedded 会话 + 原生 composer；侧线头显示「主会话：<标题>」与提示条「说『继续』等于接着做主线未完成的活」。**（2026-09-30 口径订正）**：原文写「面板里渲染出主会话继承来的历史」，那是继承段折叠前的形态 —— 现由下面的「继承段不显示」接管 |
 | **侧线会话不占列表（2026-09-30 补立）** | 新建/已有侧线**不出现在**左侧列表与会话搜索里（**刷新页面后**判定：补丁作用于客户端 bundle）；localStorage 有声明键 `miasaki-sidebar:sidechat:hidden:v1`（JSON 字符串数组，含侧线 childId）。**反例（判据的判据）**：清掉该键再刷新 ⇒ 侧线重新出现在列表里 —— 证明「不显示」确由声明驱动。**fail-safe**：未装插件时该键不存在，官方列表行为一字不变（补丁 = `sessionVisible()` 里一条「声明命中即不显示」，声明缺席即原状）。代价：DSH 升级覆盖补丁需重打，见 desktop 线 `patches/dsh-client-ui-workspace/README.md` |
 | **侧线继承段不显示（2026-09-30 补立）** | 侧线面板打开即只有本侧线自己的问答；侧线头显示「上文已折叠 N 轮，**模型仍然看得见**」（N = 主会话已完成轮数）。**模型侧仍继承**：直接问「我刚才让你做什么」⇒ 侧线答得出主会话的事（证明折叠在显示层，不是丢上下文）。**作用域**：折叠 CSS 限定 `.dsh-sidebar-sidechat-body` ⇒ 主会话与官方 subagent 会话时间线零变化；轮数 > 200 放弃折叠（不生成上千条选择器） |
@@ -892,9 +902,8 @@ desktop **45** / ssh 31 / **dual-model 16** / appearance 18 / **usage 7** / **fr
 | **侧线登记表与刷新还原（M2.1）** | 开侧线后 localStorage 出现 `miasaki-sidebar:sidechat:v1`（`{父会话: {activeChildId, lines[]}}`；fork 成功即写盘）；**刷新页面**后官方右栏自动还原 tab、且面板显示的是**同一条侧线**（childId 不变、不重复 fork）——官方持久化里没有 `params`，这条身份只能靠登记表 |
 | **多侧线切换（M2.1）** | 同一主会话开第二条侧线 → 侧线头出现「侧线 1 / 侧线 2」切换器；来回切换不报错，正文各自对应 |
 | **侧线 goal 补偿（决策⑥ / S9，2026-09-30）** | 主会话有活动 goal 时「新建侧线」⇒ 侧线头与正文**不再显示父会话目标**；在侧线里再建 goal 不报 `GOAL_ALREADY_EXISTS`；侧线会话记录里能看到一条 `goal/change{operation:'clear'}`（代价如实记账）。**已知限制（无 API，已如实声明）**：`plan` / `todo` 仍随 fork 继承 —— plan 的提示段会在 active 时自动注入，只能靠模型自己退出 plan 模式。**实现约束**：补偿**不得阻塞**侧线创建（不 await、childId 原样返回）、不得污染返回链路；服务缺席静默返回，失败仅留痕不外抛（`test/sidechat-registry.test.js` 六例） |
-| 审查 tab | 四视图下拉**切换即拉取**（未暂存 / 已暂存 / 全部分支更改 / 上一轮更改；空视图显示「无改动」）、目录分组默认折叠且组统计 = 组内求和、未点名徽标、点名往返持久化、单文件 diff 行级展开 |
-| **审查视图持久化** | 切到「上一轮更改」→ 关闭 tab 或刷新页面 → 重开审查 tab 仍是「上一轮更改」（键 `miasaki-sidebar:review-view`） |
-| 窗口可见性门 | 切到别的窗口 60s+ 再回来，审查 tab 不因隐藏期间的 TTL 重复拉取 |
+| **官方改动审阅（接替自研审查，2026-11-15）** | 会话末尾「改动文件」卡片点**文件行** ⇒ 右栏打开官方 `changes-review`：文件名选择器列出本轮全部文件（含 +N/−M）、左右分栏 / 自动换行可切、二进制与超限有明确提示；点同卡片另一行 = 同一个 tab 换文件。**自研审查已删**：`/sidebar/api/review/*` 一律 404，右栏引导页不再有「审查」入口 |
+| 窗口可见性门（辅助对话） | 切到别的窗口再回来：侧线仍绑定同一条（childId 不变、不重复 fork），只是隐藏期间停了活订阅 |
 | **底部终端面板** | 标题栏终端按钮 / Ctrl+` 唤起底部面板；标签栏多开（`＋` 新建 / `×` 关闭 / 右键菜单 / `▾` 溢出）、cwd 跟随当前会话、未安装 shell 置灰、失败显示原因 + 重试；刷新后存活会话恢复为可见标签 |
 | 与 canvas 共存 | canvas 全屏 overlay 盖住右栏为预期；右栏层级现由官方框架决定，本线不再声明 z-index 约束 |
 
@@ -1226,12 +1235,15 @@ desktop **45** / ssh 31 / **dual-model 16** / appearance 18 / **usage 7** / **fr
 ## 5. 已知边界
 
 - **L0 对 client 半的覆盖有限**：`client.js` 主体只做 `node --check` 语法校验，React 行为依赖真实
-  DSH 页面，只能在 L3 验证。**例外**是三处无 DOM 依赖的纯逻辑，按源码抽取求值后进了 L1：
-  目录分组统计（`test/review-grouping.test.js`，3 项）、审查视图持久化
-  （`test/review-view-store.test.js`，6 项，注入 mock `localStorage`）与官方 `guide` 条目契约
-  （`test/rightbar-guide.test.js`，4 项）。
+  DSH 页面，只能在 L3 验证。**例外是几处无 DOM 依赖的纯逻辑与契约，按源码抽取求值后进了 L1**：
+  官方 `guide` 条目契约（`test/rightbar-guide.test.js`，4 项）、侧线登记表与继承段判据
+  （`test/sidechat-registry.test.js`，31 项）、主视图会话取数（`test/session-cwd.test.js`，7 项）、
+  审查退役防回潮（`test/review-retired.test.js`，4 项）。
   > 2026-09-11：原 `drawer-gesture.test.js`（9 项）与 `client-tabs.test.js` 的持久化部分（7 项）
-  > 随自研壳退役 —— 被测函数已从 `client.js` 删除。**例外之二**：bundle 的**装载契约**可在 L1 全覆盖 ——
+  > 随自研壳退役 —— 被测函数已从 `client.js` 删除。
+  > 2026-11-15：`review-grouping.test.js`（3 项）与 `review-view-store.test.js`（6 项）随审查 tab
+  > 退役整份删除 —— 被测函数同样已从 `client.js` 删除，改由 `review-retired.test.js` 反向钉住「不得回潮」。
+  > **例外之二**：bundle 的**装载契约**可在 L1 全覆盖 ——
   用 VM 造一个只有 `window.__ModuleLoader__` 的上下文跑 `client.js`，再调 `factory(require)`
   断言导出形状（`ssh/test/client.test.js`、`appearance/test/client.test.js`）。React 组件内部逻辑
   仍只能在 L3 验证。
